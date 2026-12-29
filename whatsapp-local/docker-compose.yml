@@ -1,7 +1,8 @@
 # JengaOps WhatsApp on the office PC (handover Part 3).
 #   evolution-api  WhatsApp Web bridge, instance "jengaops-main" (new SIM, never 0700 920 985)
 #   evolution-db   Postgres for Evolution's sessions
-#   sender         ../whatsapp-sender: pulls queued WhatsApp from Supabase and sends via Evolution
+#   sender         ../whatsapp-sender: pulls queued WhatsApp from Supabase and sends via Evolution,
+#                  and passes incoming messages to the whatsapp-bot assistant
 # Evolution is bound to 127.0.0.1 only. Nothing listens publicly; every connection starts here,
 # so no tunnel (ngrok) is needed. Secrets come from .env (gitignored); see .env.example.
 name: jengaops-whatsapp
@@ -56,6 +57,10 @@ services:
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY}
       EVOLUTION_INSTANCE: jengaops-main
       STATE_DIR: /data
+      # Incoming messages for the WhatsApp assistant. Evolution posts them to
+      # http://sender:3000/evolution/<INBOUND_TOKEN> on this private network;
+      # port 3000 is not published. The replies come from whatsapp-bot.
+      INBOUND_TOKEN: ${INBOUND_TOKEN:-}
     volumes:
       - sender-state:/data
 

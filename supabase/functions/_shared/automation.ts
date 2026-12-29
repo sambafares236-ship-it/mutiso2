@@ -50,7 +50,7 @@ export async function secretMatches(given: string | null, expected: string): Pro
 }
 
 // Returns a refusal Response, or null when the request carries the right secret.
-async function refuseUnlessSecret(req: Request, deps: Deps, header: string, envName: string): Promise<Response | null> {
+export async function refuseUnlessSecret(req: Request, deps: Deps, header: string, envName: string): Promise<Response | null> {
   const expected = deps.env(envName);
   if (!expected || expected.length < MIN_SECRET_LENGTH) {
     console.error(`${envName} is not set (or shorter than ${MIN_SECRET_LENGTH} characters); refusing.`);
@@ -62,7 +62,7 @@ async function refuseUnlessSecret(req: Request, deps: Deps, header: string, envN
   return null;
 }
 
-async function readJson(req: Request): Promise<Record<string, unknown> | Response> {
+export async function readJson(req: Request): Promise<Record<string, unknown> | Response> {
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   const text = await req.text();
   if (text.length > MAX_BODY_BYTES) return json({ error: 'body too large' }, 413);
