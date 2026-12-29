@@ -40,10 +40,24 @@
 - Tools and heavy equipment checkout, return and maintenance history
 
 **Subscriptions and billing**
-- Tiered plans (Base / Pro) with an optional WhatsApp assistant add-on
-- Payment-first onboarding: a site is created together with its payment, and goes live on admin approval
-- M-Pesa STK Push payments via Supabase Edge Functions
+- Two plans, billed per site per month (see Pricing below), plus a free 7-day Pro trial
+- Payment-first onboarding: a site is created together with its payment, and goes live once an admin confirms the payment and approves the site
+- M-Pesa payments: contractors send the amount by M-Pesa and report it in the app, and a super admin confirms it
 - Database-enforced lockout when a subscription expires, plus renewal reminders
+
+## Pricing
+
+Per site, per month, in KES:
+
+| Plan | Price | Includes |
+|------|-------|----------|
+| **Field Ops & Safety** | 2,500 | Attendance, materials, diary, photos; incidents, toolbox talks, inspections, permits; tool checkout and return; real-time severe-incident WhatsApp/email alerts |
+| **Pro** | 5,000 | Everything in Field Ops & Safety, plus defects, milestones, schedule/Gantt, budget, payroll, variation orders, subcontractors, heavy plant, and weekly and monthly email digests |
+| Free trial | 0 for 7 days | Full Pro on one site, no payment upfront, one per contractor |
+
+- **WhatsApp assistant add-on:** priced at 4,000 (Field Ops & Safety) and 7,000 (Pro) per site per month, but not currently offered in the app.
+- **Where prices live:** `src/lib/pricing.ts` (the app), `supabase/functions/mpesa-stk-push/index.ts` (M-Pesa STK) and the database functions `create_site_with_manual_payment()` / `request_manual_subscription_payment()`. `src/test/pricingConsistency.test.ts` fails if any of them disagree.
+- **Payment mode:** `src/lib/payment.ts` sets `PAYMENT_MODE = 'manual'`. Automated M-Pesa STK Push (Daraja) is built but switched off until production Daraja credentials are in place.
 
 ## WhatsApp assistant and automations (n8n)
 
@@ -63,7 +77,7 @@ Database triggers call the n8n webhooks; secrets live in Supabase Vault.
 | Forms and data | React Hook Form + Zod, TanStack Query |
 | Backend | Supabase: Postgres, Auth, Row Level Security, Storage, Edge Functions (Deno), Vault |
 | Automation | n8n (hosted on Railway), WhatsApp via Evolution API |
-| Payments | M-Pesa Daraja (STK Push + callback) |
+| Payments | M-Pesa: manual Send Money with admin confirmation (live); Daraja STK Push + callback (built, switched off) |
 | Offline | vite-plugin-pwa, IndexedDB queue (idb-keyval) |
 | Testing | Vitest, React Testing Library, jsdom |
 | Hosting | Vercel |

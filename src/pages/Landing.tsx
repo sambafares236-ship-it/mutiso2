@@ -77,7 +77,7 @@ const FAQS = [
   },
   {
     q: 'How do I pay?',
-    a: 'Subscriptions are billed monthly via M-Pesa. Once your site is approved, you can pay from inside the app and your subscription is activated after confirmation.',
+    a: 'Subscriptions are billed monthly via M-Pesa, per site. When you add a site, you send the payment by M-Pesa and confirm it in the app. We check it and approve your site, and you can renew from inside the app any time.',
   },
 ];
 
@@ -234,7 +234,7 @@ export default function Landing() {
               See Pricing
             </Button>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Billed monthly via M-Pesa once your site is approved.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Billed monthly via M-Pesa, per site. Your site goes live once we confirm your payment.</p>
         </motion.div>
       </section>
 
@@ -306,7 +306,7 @@ export default function Landing() {
       <section id="pricing" className="py-14">
         <div className="container px-4 max-w-4xl mx-auto">
           <h2 className="font-display text-2xl text-foreground text-center">Simple, per-site pricing</h2>
-          <p className="text-center text-muted-foreground mt-2">Billed monthly via M-Pesa, per site, once your site is approved.</p>
+          <p className="text-center text-muted-foreground mt-2">Billed monthly via M-Pesa, per site. Your site goes live once we confirm your payment.</p>
           <p className="text-center text-primary text-sm font-medium mt-1">
             Start with a free 7-day Pro trial — no card required.
           </p>
