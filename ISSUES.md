@@ -150,6 +150,11 @@
 
 ## Resolved
 
+- **App and M-Pesa STK charged base plans at KES 3,000 / 6,000 while the database recorded 2,500 / 5,000** — *resolved 2026-12-29 (branch `fix/pricing-2500-5000`, not yet deployed)*
+  - Area/files: `src/lib/pricing.ts`, `supabase/functions/mpesa-stk-push/index.ts`. No migration — the database functions (latest in `20260731091300_profile_contact_settings.sql`) were already right.
+  - Details: commit `9eaa896` (2026-08-09) changed the two code copies to 3,000 / 6,000 but not the database's `create_site_with_manual_payment()` / `request_manual_subscription_payment()`. With-bot prices (4,000 / 7,000) matched everywhere. Decision: Field Ops KES 2,500, Pro KES 5,000 per site per month.
+  - Fix: both code copies back to 2,500 / 5,000. New `src/test/pricingConsistency.test.ts` fails if the app, the STK function and the latest migration definition of either database function disagree. `supabase/queries/payments_during_price_mismatch.sql` is a read-only list of base-plan payments since 2026-08-09 for the owner to review — **no records were edited**, and it has not yet been run against prod.
+
 - **The WhatsApp bot stopped replying mid-conversation: a fixed-size memory window sliced a tool-call pair in half and Gemini rejected every request after** — *resolved 2026-07-21*
   - Area/files: n8n "WhatsApp Contractor Chatbot" (`Wp3iUU8iuN3yfxee`) — `Chat Memory` node only. No migration, no app code.
   - Details: Reported as "mutiso is not replying to my whatsapp". `hello` got a correct, personalised greeting; the very next message (`how many bags of cement do we have on the hotel`) and everything after it returned the canned *"Sorry, I'm having trouble reaching my system right now."*
