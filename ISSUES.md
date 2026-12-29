@@ -9,10 +9,10 @@
 
 ## Open
 
-- **WhatsApp assistant moved from n8n into Supabase; needs a Gemini key**
+- **WhatsApp assistant moved from n8n into Supabase; needs a DeepSeek key**
   - Area/files: `supabase/functions/whatsapp-bot`, `supabase/functions/_shared/bot.ts`, `20261229120000_whatsapp_bot.sql`, `whatsapp-sender/src/inbound.mjs`
   - Details: Found 2026-12-29: n8n on Railway returns "Application not found" and the `mutiso-test5` ngrok tunnel is offline, so the old chatbot (and every n8n alert) stopped. Replacement: Evolution `jengaops-main` webhook (MESSAGES_UPSERT) -> sender on the private Docker network -> `whatsapp-bot` (x-sender-secret) -> reply sent by the sender. Contractors only, and only sites where `site_whatsapp_bot_active()`; unknown numbers and foremen get no reply (the number has ordinary chats). On dev and prod. Prod contractor "mutiso ai" resolves with site Emali (assistant included). Contractors now message 254734955274, not the old bot number.
-  - Status: Open. Set `GEMINI_API_KEY` (optional `GEMINI_MODEL`, default gemini-2.5-flash) on prod, then test a real conversation. The other n8n alerts are also down; they need moving to the outbox.
+  - Status: Open. Set `DEEPSEEK_API_KEY` (optional `DEEPSEEK_MODEL`, default deepseek-chat) on prod, then test a real conversation. The other n8n alerts are also down; they need moving to the outbox.
 
 - **WhatsApp sender (handover Part 3) runs in Docker on the office PC; tested on dev**
   - Area/files: `whatsapp-local/` (compose file, README), `whatsapp-sender/` (the sender)
