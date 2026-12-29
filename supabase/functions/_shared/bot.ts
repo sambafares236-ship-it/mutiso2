@@ -9,7 +9,7 @@
 //     (the WhatsApp number also has ordinary chats; the bot must stay quiet there)
 //   contractor with no usable site                     -> short canned reply
 //   contractor whose sites don't include the assistant -> short canned reply
-//   contractor with assistant sites                    -> AI answer, which can only
+//   contractor with assistant sites                    -> AI answer (DeepSeek), which can only
 //     look up those sites (bot_query_site_data re-checks this itself)
 
 import { type Deps, json, readJson, refuseUnlessSecret } from './automation.ts';
@@ -66,7 +66,8 @@ const MAX_REPLY = 3500;
 const HISTORY_LIMIT = 20;
 const HOURLY_LIMIT = 30;
 const MAX_TOOL_ROUNDS = 4;
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'deepseek-chat';
+const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 const LLM_TIMEOUT_MS = 45_000;
 
 // Kenya is UTC+3 all year (no daylight saving).
@@ -109,7 +110,8 @@ Rules:
 
 function toolDeclaration(sites: Site[]) {
   return {
-    functionDeclarations: [{
+    type: 'function',
+    function: {
       name: 'query_site_data',
       description:
         'Read real JengaOps data for one of this contractor\'s sites. site_id must be one of the site_id values in the system instructions.',
@@ -122,30 +124,30 @@ function toolDeclaration(sites: Site[]) {
         },
         required: ['query_type', 'site_id'],
       },
-    }],
+    },
   };
 }
 
-interface GeminiPart {
-  text?: string;
-  functionCall?: { name: string; args?: Record<string, unknown> };
-  [k: string]: unknown;
+// OpenAI-compatible chat format (DeepSeek's API uses it).
+interface ToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
 }
-interface GeminiContent {
-  role: 'user' | 'model';
-  parts: GeminiPart[];
-}
+export type ChatMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string };
 
-// Same-role turns are merged so the contents always alternate.
-export function historyToContents(history: BotTurn[], userText: string): GeminiContent[] {
-  const out: GeminiContent[] = [];
-  for (const turn of [...history, { role: 'user' as const, content: userText }]) {
-    const role = turn.role === 'assistant' ? 'model' : 'user';
-    const last = out[out.length - 1];
-    if (last && last.role === role) last.parts.push({ text: turn.content });
-    else out.push({ role, parts: [{ text: turn.content }] });
+export function historyToMessages(system: string, history: BotTurn[], userText: string): ChatMessage[] {
+  const out: ChatMessage[] = [{ role: 'system', content: system }];
+  let started = false;
+  for (const turn of history) {
+    if (!started && turn.role !== 'user') continue; // history always starts with the contractor
+    started = true;
+    out.push({ role: turn.role, content: turn.content });
   }
-  while (out.length && out[0].role !== 'user') out.shift();
+  out.push({ role: 'user', content: userText });
   return out;
 }
 
@@ -166,29 +168,22 @@ async function runTool(args: Record<string, unknown> | undefined, sites: Site[],
   return data ?? { result: 'no data' };
 }
 
-async function callGemini(body: unknown, deps: BotDeps): Promise<GeminiContent> {
-  const key = deps.env('GEMINI_API_KEY');
-  const model = deps.env('GEMINI_MODEL') || DEFAULT_MODEL;
+async function callModel(body: Record<string, unknown>, deps: BotDeps): Promise<{ content: string | null; tool_calls?: ToolCall[] }> {
+  const base = (deps.env('DEEPSEEK_BASE_URL') || DEFAULT_BASE_URL).replace(/\/+$/, '');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), LLM_TIMEOUT_MS);
   try {
-    const res = await deps.fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key ?? '' },
-        body: JSON.stringify(body),
-        signal: ctrl.signal,
-      },
-    );
+    const res = await deps.fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${deps.env('DEEPSEEK_API_KEY') ?? ''}` },
+      body: JSON.stringify({ model: deps.env('DEEPSEEK_MODEL') || DEFAULT_MODEL, ...body }),
+      signal: ctrl.signal,
+    });
     const text = await res.text();
-    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${text.slice(0, 300)}`);
-    const parsed = JSON.parse(text);
-    const content = parsed?.candidates?.[0]?.content;
-    if (!content || !Array.isArray(content.parts)) {
-      throw new Error(`Gemini returned no content (finishReason ${parsed?.candidates?.[0]?.finishReason ?? 'none'})`);
-    }
-    return { role: 'model', parts: content.parts };
+    if (!res.ok) throw new Error(`DeepSeek HTTP ${res.status}: ${text.slice(0, 300)}`);
+    const msg = JSON.parse(text)?.choices?.[0]?.message;
+    if (!msg) throw new Error('DeepSeek returned no message');
+    return { content: msg.content ?? null, tool_calls: Array.isArray(msg.tool_calls) && msg.tool_calls.length ? msg.tool_calls : undefined };
   } finally {
     clearTimeout(timer);
   }
@@ -196,30 +191,23 @@ async function callGemini(body: unknown, deps: BotDeps): Promise<GeminiContent> 
 
 export async function answer(contractor: Contractor, sites: Site[], history: BotTurn[], userText: string, deps: BotDeps): Promise<string> {
   const now = deps.now?.() ?? new Date();
-  const contents = historyToContents(history, userText);
-  const base = {
-    systemInstruction: { parts: [{ text: systemPrompt(contractor, sites, nairobiDate(now)) }] },
-    tools: [toolDeclaration(sites)],
-    generationConfig: { temperature: 0.3, maxOutputTokens: 1024 },
-  };
+  const messages = historyToMessages(systemPrompt(contractor, sites, nairobiDate(now)), history, userText);
+  const tools = [toolDeclaration(sites)];
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    const content = await callGemini({ ...base, contents }, deps);
-    const calls = content.parts.filter((p) => p.functionCall);
-    if (calls.length === 0 || round === MAX_TOOL_ROUNDS) {
-      const text = content.parts.map((p) => p.text ?? '').join('').trim();
-      if (!text) throw new Error('Gemini returned an empty answer');
+    const last = round === MAX_TOOL_ROUNDS;
+    const msg = await callModel({ messages, temperature: 0.3, max_tokens: 1024, ...(last ? {} : { tools }) }, deps);
+    if (!msg.tool_calls || last) {
+      const text = (msg.content ?? '').trim();
+      if (!text) throw new Error('DeepSeek returned an empty answer');
       return toWhatsAppText(text);
     }
-    // Keep the model turn exactly as returned (it can carry signatures the API needs back).
-    contents.push(content);
-    const responses: GeminiPart[] = [];
-    for (const p of calls) {
-      const result = p.functionCall!.name === 'query_site_data'
-        ? await runTool(p.functionCall!.args, sites, deps)
-        : { error: 'unknown tool' };
-      responses.push({ functionResponse: { name: p.functionCall!.name, response: { result } } });
+    messages.push({ role: 'assistant', content: msg.content, tool_calls: msg.tool_calls });
+    for (const call of msg.tool_calls) {
+      let args: Record<string, unknown> | undefined;
+      try { args = JSON.parse(call.function.arguments || '{}'); } catch { args = undefined; }
+      const result = call.function.name === 'query_site_data' ? await runTool(args, sites, deps) : { error: 'unknown tool' };
+      messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
     }
-    contents.push({ role: 'user', parts: responses });
   }
   throw new Error('unreachable');
 }
@@ -277,9 +265,9 @@ export async function handleWhatsAppBot(req: Request, deps: BotDeps): Promise<Re
   if (sites.length === 0) return reply(MESSAGES.noAssistant, 'no_assistant');
   if (!text) return reply(MESSAGES.textOnly, 'text_only');
 
-  const key = deps.env('GEMINI_API_KEY');
+  const key = deps.env('DEEPSEEK_API_KEY');
   if (!key) {
-    console.error('GEMINI_API_KEY is not set');
+    console.error('DEEPSEEK_API_KEY is not set');
     return result(MESSAGES.unavailable, 'llm_not_configured');
   }
 

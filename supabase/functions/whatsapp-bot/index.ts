@@ -2,8 +2,8 @@
 // verify_jwt = false (config.toml): the caller is the local WhatsApp sender,
 // which has no Supabase session; the handler checks x-sender-secret itself.
 //
-// Secrets: WHATSAPP_SENDER_SECRET (shared with send-messages), GEMINI_API_KEY,
-// optional GEMINI_MODEL. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are injected.
+// Secrets: WHATSAPP_SENDER_SECRET (shared with send-messages), DEEPSEEK_API_KEY,
+// optional DEEPSEEK_MODEL, DEEPSEEK_BASE_URL. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are injected.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { handleWhatsAppBot, type BotStore } from '../_shared/bot.ts';

@@ -1,12 +1,12 @@
 // @vitest-environment node
 //
 // Tests the WhatsApp assistant (supabase/functions/_shared/bot.ts) with a fake
-// database and a fake Gemini. bot_resolve_contractor / bot_query_site_data are
+// database and a fake DeepSeek (OpenAI-compatible chat API). bot_resolve_contractor / bot_query_site_data are
 // tested against the dev project; see 20261229120000_whatsapp_bot.sql.
 import { describe, expect, it } from 'vitest';
 import {
   handleWhatsAppBot,
-  historyToContents,
+  historyToMessages,
   MESSAGES,
   nairobiDayStart,
   toWhatsAppText,
@@ -14,11 +14,16 @@ import {
   type BotTurn,
 } from '../../supabase/functions/_shared/bot';
 
-// Gemini request bodies are inspected loosely in these tests.
+// Model request bodies are inspected loosely in these tests.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
 
 const SECRET = 's'.repeat(40);
+const say = (content: string) => ({ choices: [{ message: { role: 'assistant', content } }] });
+const callTool = (args: Record<string, unknown>) => ({
+  choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'query_site_data', arguments: JSON.stringify(args) } }] } }],
+});
+
 const SITE_A = '11111111-1111-4111-8111-111111111111';
 const SITE_B = '22222222-2222-4222-8222-222222222222';
 const OTHER = '33333333-3333-4333-8333-333333333333';
@@ -28,15 +33,15 @@ interface Row { role: 'user' | 'assistant'; content: string; wa?: string; at: Da
 
 function setup(opts: {
   contractor?: unknown;
-  gemini?: (body: Loose, n: number) => unknown;
+  model?: (body: Loose, n: number) => unknown;
   env?: Record<string, string | undefined>;
   priorUserMessagesLastHour?: number;
   history?: BotTurn[];
 } = {}) {
   const rows: Row[] = [];
   const rpcCalls: { fn: string; args?: Record<string, unknown> }[] = [];
-  const geminiBodies: Loose[] = [];
-  const env: Record<string, string | undefined> = { WHATSAPP_SENDER_SECRET: SECRET, GEMINI_API_KEY: 'k', ...opts.env };
+  const modelBodies: Loose[] = [];
+  const env: Record<string, string | undefined> = { WHATSAPP_SENDER_SECRET: SECRET, DEEPSEEK_API_KEY: 'k', ...opts.env };
   const deps: BotDeps = {
     env: (n) => env[n],
     now: () => NOW,
@@ -48,8 +53,8 @@ function setup(opts: {
     },
     fetch: (async (_url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
-      geminiBodies.push(body);
-      const out = opts.gemini ? opts.gemini(body, geminiBodies.length) : { candidates: [{ content: { role: 'model', parts: [{ text: 'Hello **there**' }] } }] };
+      modelBodies.push(body);
+      const out = opts.model ? opts.model(body, modelBodies.length) : say('Hello **there**');
       if (out instanceof Response) return out;
       return new Response(JSON.stringify(out), { status: 200 });
     }) as unknown as typeof fetch,
@@ -64,7 +69,7 @@ function setup(opts: {
       async recordReply(_c, text) { rows.push({ role: 'assistant', content: text, at: NOW }); },
     },
   };
-  return { deps, rows, rpcCalls, geminiBodies };
+  return { deps, rows, rpcCalls, modelBodies };
 }
 
 const contractor = (sites: { site_id: string; site_name: string; bot_active: boolean }[]) => ({
@@ -96,11 +101,11 @@ describe('whatsapp-bot', () => {
   });
 
   it('stays silent for numbers that are not contractors', async () => {
-    const { deps, rows, geminiBodies } = setup({ contractor: null });
+    const { deps, rows, modelBodies } = setup({ contractor: null });
     const res = await (await handleWhatsAppBot(req(msg('hello')), deps)).json();
     expect(res).toEqual({ reply: null, outcome: 'unknown_number' });
     expect(rows).toHaveLength(0);
-    expect(geminiBodies).toHaveLength(0);
+    expect(modelBodies).toHaveLength(0);
   });
 
   it('gives canned replies for no usable site and for a plan without the assistant', async () => {
@@ -108,52 +113,55 @@ describe('whatsapp-bot', () => {
     expect(await (await handleWhatsAppBot(req(msg('hi')), none.deps)).json()).toEqual({ reply: MESSAGES.noSites, outcome: 'no_sites' });
     const basic = setup({ contractor: contractor([{ site_id: SITE_A, site_name: 'Kilimani', bot_active: false }]) });
     expect(await (await handleWhatsAppBot(req(msg('hi')), basic.deps)).json()).toEqual({ reply: MESSAGES.noAssistant, outcome: 'no_assistant' });
-    expect(basic.geminiBodies).toHaveLength(0);
+    expect(basic.modelBodies).toHaveLength(0);
   });
 
   it('answers once per WhatsApp message id', async () => {
-    const { deps, geminiBodies } = setup({ contractor: contractor([{ site_id: SITE_A, site_name: 'Kilimani', bot_active: true }]) });
+    const { deps, modelBodies } = setup({ contractor: contractor([{ site_id: SITE_A, site_name: 'Kilimani', bot_active: true }]) });
     const first = await (await handleWhatsAppBot(req(msg('hi')), deps)).json();
     expect(first).toEqual({ reply: 'Hello *there*', outcome: 'answered' });
     const again = await (await handleWhatsAppBot(req(msg('hi')), deps)).json();
     expect(again).toEqual({ reply: null, outcome: 'duplicate' });
-    expect(geminiBodies).toHaveLength(1);
+    expect(modelBodies).toHaveLength(1);
   });
 
   it('only offers assistant sites to the model, and runs the lookup tool', async () => {
-    const { deps, rpcCalls, geminiBodies, rows } = setup({
+    const { deps, rpcCalls, modelBodies, rows } = setup({
       contractor: contractor([
         { site_id: SITE_A, site_name: 'Kilimani', bot_active: true },
         { site_id: SITE_B, site_name: 'Ruaka', bot_active: false },
       ]),
-      gemini: (_b, n) => n === 1
-        ? { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'query_site_data', args: { query_type: 'attendance', site_id: SITE_A, date_range_days: 7 } }, thoughtSignature: 'sig' }] } }] }
-        : { candidates: [{ content: { role: 'model', parts: [{ text: '12 people were on site today.' }] } }] },
+      model: (_b, n) => n === 1
+        ? callTool({ query_type: 'attendance', site_id: SITE_A, date_range_days: 7 })
+        : say('12 people were on site today.'),
     });
     const res = await (await handleWhatsAppBot(req(msg('how many people today?')), deps)).json();
     expect(res.reply).toBe('12 people were on site today.');
-    const first = geminiBodies[0];
-    expect(first.systemInstruction.parts[0].text).toContain(SITE_A);
-    expect(first.systemInstruction.parts[0].text).not.toContain(SITE_B);
-    expect(first.tools[0].functionDeclarations[0].parameters.properties.site_id.enum).toEqual([SITE_A]);
+    const first = modelBodies[0];
+    expect(first.model).toBe('deepseek-chat');
+    expect(first.messages[0].role).toBe('system');
+    expect(first.messages[0].content).toContain(SITE_A);
+    expect(first.messages[0].content).not.toContain(SITE_B);
+    expect(first.tools[0].function.parameters.properties.site_id.enum).toEqual([SITE_A]);
     expect(rpcCalls.find((c) => c.fn === 'bot_query_site_data')?.args).toEqual({ p_query_type: 'attendance', p_site_id: SITE_A, p_date_range_days: 7 });
-    // The model turn is sent back as returned (signature included), then the tool result.
-    const second = geminiBodies[1].contents;
-    expect(second[second.length - 2].parts[0].thoughtSignature).toBe('sig');
-    expect(second[second.length - 1].parts[0].functionResponse.response.result.attendance[0].present).toBe(12);
+    // The tool call goes back as the assistant turn, then the result under the same id.
+    const second = modelBodies[1].messages;
+    expect(second.at(-2).tool_calls[0].id).toBe('call_1');
+    expect(second.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'call_1' });
+    expect(JSON.parse(second.at(-1).content).attendance[0].present).toBe(12);
     expect(rows.map((r) => r.role)).toEqual(['user', 'assistant']);
   });
 
   it('refuses a site id the model was not given, without calling the database', async () => {
-    const { deps, rpcCalls, geminiBodies } = setup({
+    const { deps, rpcCalls, modelBodies } = setup({
       contractor: contractor([{ site_id: SITE_A, site_name: 'Kilimani', bot_active: true }]),
-      gemini: (_b, n) => n === 1
-        ? { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name: 'query_site_data', args: { query_type: 'payroll', site_id: OTHER } } }] } }] }
-        : { candidates: [{ content: { role: 'model', parts: [{ text: 'I can only see your own sites.' }] } }] },
+      model: (_b, n) => n === 1
+        ? callTool({ query_type: 'payroll', site_id: OTHER })
+        : say('I can only see your own sites.'),
     });
     await handleWhatsAppBot(req(msg('payroll for the other site')), deps);
     expect(rpcCalls.some((c) => c.fn === 'bot_query_site_data')).toBe(false);
-    expect(geminiBodies[1].contents.at(-1).parts[0].functionResponse.response.result.error).toMatch(/not one of/);
+    expect(JSON.parse(modelBodies[1].messages.at(-1).content).error).toMatch(/not one of/);
   });
 
   it('replies that it reads text only', async () => {
@@ -167,35 +175,39 @@ describe('whatsapp-bot', () => {
     expect(await (await handleWhatsAppBot(req(msg('x')), at.deps)).json()).toEqual({ reply: MESSAGES.rateLimited, outcome: 'rate_limited' });
     const over = setup({ contractor: c, priorUserMessagesLastHour: 31 });
     expect(await (await handleWhatsAppBot(req(msg('x')), over.deps)).json()).toEqual({ reply: null, outcome: 'rate_limited_silent' });
-    expect(at.geminiBodies.length + over.geminiBodies.length).toBe(0);
+    expect(at.modelBodies.length + over.modelBodies.length).toBe(0);
   });
 
-  it('says it is unavailable when Gemini fails or is not configured, and stores no reply', async () => {
+  it('says it is unavailable when the model fails or is not configured, and stores no reply', async () => {
     const c = contractor([{ site_id: SITE_A, site_name: 'Kilimani', bot_active: true }]);
-    const failing = setup({ contractor: c, gemini: () => new Response('{"error":"quota"}', { status: 429 }) });
+    const failing = setup({ contractor: c, model: () => new Response('{"error":"quota"}', { status: 429 }) });
     expect(await (await handleWhatsAppBot(req(msg('hi')), failing.deps)).json()).toEqual({ reply: MESSAGES.unavailable, outcome: 'llm_failed' });
     expect(failing.rows.map((r) => r.role)).toEqual(['user']);
-    const nokey = setup({ contractor: c, env: { GEMINI_API_KEY: undefined } });
+    const nokey = setup({ contractor: c, env: { DEEPSEEK_API_KEY: undefined } });
     expect(await (await handleWhatsAppBot(req(msg('hi')), nokey.deps)).json()).toEqual({ reply: MESSAGES.unavailable, outcome: 'llm_not_configured' });
   });
 
-  it('sends today\'s history to the model as alternating turns', async () => {
-    const { deps, geminiBodies } = setup({
+  it('sends today\'s history to the model in order', async () => {
+    const { deps, modelBodies } = setup({
       contractor: contractor([{ site_id: SITE_A, site_name: 'Kilimani', bot_active: true }]),
       history: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }],
     });
     await handleWhatsAppBot(req(msg('d')), deps);
-    expect(geminiBodies[0].contents).toEqual([
-      { role: 'user', parts: [{ text: 'a' }] },
-      { role: 'model', parts: [{ text: 'b' }] },
-      { role: 'user', parts: [{ text: 'c' }, { text: 'd' }] },
+    expect(modelBodies[0].messages.slice(1)).toEqual([
+      { role: 'user', content: 'a' },
+      { role: 'assistant', content: 'b' },
+      { role: 'user', content: 'c' },
+      { role: 'user', content: 'd' },
     ]);
   });
 });
 
 describe('bot helpers', () => {
-  it('drops leading model turns from history', () => {
-    expect(historyToContents([{ role: 'assistant', content: 'x' }], 'y')).toEqual([{ role: 'user', parts: [{ text: 'y' }] }]);
+  it('drops leading assistant turns from history', () => {
+    expect(historyToMessages('sys', [{ role: 'assistant', content: 'x' }], 'y')).toEqual([
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: 'y' },
+    ]);
   });
   it('converts Markdown to WhatsApp formatting', () => {
     expect(toWhatsAppText('## Title\n**Bold** and __it__\n\n\n\nend')).toBe('Title\n*Bold* and _it_\n\nend');
