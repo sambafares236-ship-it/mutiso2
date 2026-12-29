@@ -17,7 +17,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet';
-import { TIER_PRICING } from '@/lib/pricing';
+import { MONTHLY_PRICE, MULTI_SITE_DISCOUNT_PERCENT, PREPAY_DISCOUNT_PERCENT, TRIAL_DAYS } from '@/lib/pricing';
 
 const WHATSAPP_NUMBER = '254700920985'; // 0700920985 in international format, no leading 0/+
 const CONTACT_EMAIL = 'mutisoconstruction@gmail.com';
@@ -69,7 +69,7 @@ const FAQS = [
   },
   {
     q: 'Is there a free trial?',
-    a: 'Yes — every contractor gets one free 7-day trial with full Pro-tier access on one site, no card required. After that, pick a plan to keep going.',
+    a: `Yes — every contractor gets one free ${TRIAL_DAYS}-day trial with full Pro access on one site, WhatsApp assistant included, no payment upfront. After that, pick a plan to keep going.`,
   },
   {
     q: 'Do I need a smartphone app or special hardware?',
@@ -121,14 +121,14 @@ export default function Landing() {
           {
             '@type': 'Offer',
             name: 'Field Ops & Safety',
-            price: String(TIER_PRICING.field_ops.base),
+            price: String(MONTHLY_PRICE.field_ops),
             priceCurrency: 'KES',
             priceValidUntil: '2027-12-31',
           },
           {
             '@type': 'Offer',
             name: 'Pro',
-            price: String(TIER_PRICING.pro.base),
+            price: String(MONTHLY_PRICE.pro),
             priceCurrency: 'KES',
             priceValidUntil: '2027-12-31',
           },
@@ -308,14 +308,14 @@ export default function Landing() {
           <h2 className="font-display text-2xl text-foreground text-center">Simple, per-site pricing</h2>
           <p className="text-center text-muted-foreground mt-2">Billed monthly via M-Pesa, per site. Your site goes live once we confirm your payment.</p>
           <p className="text-center text-primary text-sm font-medium mt-1">
-            Start with a free 7-day Pro trial — no card required.
+            Start with a free {TRIAL_DAYS}-day Pro trial — no payment upfront.
           </p>
 
           <div className="mt-8 grid sm:grid-cols-2 gap-6 max-w-2xl mx-auto">
             <div className="card-industrial p-6">
               <p className="font-display text-xl text-foreground">Field Ops & Safety</p>
               <p className="mt-2">
-                <span className="font-display text-3xl text-primary">KES {TIER_PRICING.field_ops.base.toLocaleString('en-KE')}</span>
+                <span className="font-display text-3xl text-primary">KES {MONTHLY_PRICE.field_ops.toLocaleString('en-KE')}</span>
                 <span className="text-muted-foreground">/site/mo</span>
               </p>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
@@ -328,7 +328,7 @@ export default function Landing() {
             <div className="card-industrial p-6 border-2 border-primary">
               <p className="font-display text-xl text-foreground">Pro</p>
               <p className="mt-2">
-                <span className="font-display text-3xl text-primary">KES {TIER_PRICING.pro.base.toLocaleString('en-KE')}</span>
+                <span className="font-display text-3xl text-primary">KES {MONTHLY_PRICE.pro.toLocaleString('en-KE')}</span>
                 <span className="text-muted-foreground">/site/mo</span>
               </p>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
@@ -336,9 +336,14 @@ export default function Landing() {
                 <li>Defects, milestones, schedule/Gantt, budget, payroll</li>
                 <li>Variation orders, subcontractors, heavy plant</li>
                 <li>Weekly and monthly email digests</li>
+                <li>WhatsApp assistant: ask about your sites any time</li>
               </ul>
             </div>
           </div>
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            Pay 3 months ahead and save {PREPAY_DISCOUNT_PERCENT[3]}%, or 12 months and save {PREPAY_DISCOUNT_PERCENT[12]}%.
+            Running 3 or more sites? Every site from your 3rd on is {MULTI_SITE_DISCOUNT_PERCENT}% off.
+          </p>
           <div className="mt-8 text-center">
             <Button variant="construction" size="xl" onClick={() => navigate('/auth')}>
               Get Started <ArrowRight className="w-5 h-5 ml-1" />

@@ -8,6 +8,8 @@ export interface SubscriptionPayment {
   site_id: string;
   amount: number;
   includes_bot: boolean;
+  months: number;
+  multi_site_discount: boolean;
   status: SubscriptionPaymentStatus;
   checkout_request_id: string;
   mpesa_receipt_number: string | null;
@@ -43,6 +45,39 @@ export function isSubscriptionExpired(subscriptionEnd: string | null): boolean {
   return end < today;
 }
 
+export type SubscriptionMonths = 1 | 3 | 12;
+
+// The exact amount the database will record for this purchase - same
+// calculation as the payment functions (subscription_price() plus the
+// multi-site check), so what the contractor is told to send is what gets
+// recorded. Pass siteId for a renewal, tier for a new site.
+export function useSubscriptionQuote({
+  months,
+  siteId,
+  tier,
+}: {
+  months: SubscriptionMonths;
+  siteId?: string;
+  tier?: 'field_ops' | 'pro';
+}) {
+  return useQuery({
+    queryKey: ['subscriptionQuote', months, siteId ?? null, tier ?? null],
+    queryFn: async (): Promise<{ amount: number; multi_site_discount: boolean }> => {
+      const { data, error } = await supabase
+        .rpc('quote_subscription', {
+          p_months: months,
+          p_site_id: siteId,
+          p_subscription_tier: tier,
+        })
+        .single();
+      if (error) throw error;
+      const row = data as { amount: number | string; multi_site_discount: boolean };
+      return { amount: Number(row.amount), multi_site_discount: row.multi_site_discount };
+    },
+    enabled: !!siteId || !!tier,
+  });
+}
+
 // Creates a site and its first (manual) subscription payment atomically via
 // create_site_with_manual_payment() - the site row cannot exist without a
 // payment record alongside it. STK mode is dormant (PAYMENT_MODE ===
@@ -55,13 +90,13 @@ export function useCreateSiteWithManualPayment() {
       site_name,
       location,
       subscription_tier,
-      include_bot,
+      months,
       mpesa_receipt_number,
     }: {
       site_name: string;
       location?: string;
       subscription_tier: 'field_ops' | 'pro';
-      include_bot: boolean;
+      months: SubscriptionMonths;
       mpesa_receipt_number?: string;
     }): Promise<{ site_id: string; payment_id: string }> => {
       const { data, error } = await supabase
@@ -69,8 +104,8 @@ export function useCreateSiteWithManualPayment() {
           p_site_name: site_name,
           p_location: location || undefined,
           p_subscription_tier: subscription_tier,
-          p_includes_bot: include_bot,
           p_mpesa_receipt_number: mpesa_receipt_number || undefined,
+          p_months: months,
         })
         .single();
       if (error) throw error;
@@ -82,20 +117,12 @@ export function useCreateSiteWithManualPayment() {
   });
 }
 
-// DORMANT - nothing calls this. The 7-day free trial was built and then
-// deliberately withdrawn in favour of payment from the start; onboarding is
-// payment-first again (CreateSiteWizard has no trial option and the landing
-// page makes no trial offer). The backing schema (sites.is_trial,
-// profiles.trial_used_at, start_trial_site()) was left in place rather than
-// dropped, so re-enabling the trial is a UI change rather than another
-// migration. Kept in sync with that RPC on purpose - delete both together or
-// neither.
-//
-// Starts the one free trial a contractor gets: a Field Ops site with the
-// WhatsApp assistant, active immediately for 7 days and with no payment row
-// at all (see 20260731091800). Eligibility lives on the profile rather than
-// being inferred from their sites, so deleting a trial site doesn't hand out
-// a second trial.
+// Starts the one free trial a contractor gets: a full Pro site (WhatsApp
+// assistant included), active immediately for 14 days with no payment row
+// at all (see start_trial_site() in 20261229090000_pricing_model.sql).
+// Offered on CreateSiteWizard's plan step. Eligibility lives on the profile
+// rather than being inferred from their sites, so deleting a trial site
+// doesn't hand out a second trial.
 export function useStartTrialSite() {
   const queryClient = useQueryClient();
 
@@ -145,19 +172,20 @@ export function useSitePaymentHistory(siteId: string | undefined) {
 }
 
 // Kicks off an STK Push via the mpesa-stk-push Edge Function. The function
-// itself resolves the amount (from the site's subscription_tier + include_bot)
-// and phone number (the caller's own profile) server-side.
+// itself resolves the amount (quote_subscription(): the site's tier, the
+// months bought and the multi-site check) and phone number (the caller's own
+// profile) server-side.
 export function useInitiateSubscriptionPayment() {
   return useMutation({
     mutationFn: async ({
       site_id,
-      include_bot,
+      months,
     }: {
       site_id: string;
-      include_bot: boolean;
+      months: SubscriptionMonths;
     }): Promise<{ checkout_request_id: string }> => {
       const { data, error } = await supabase.functions.invoke('mpesa-stk-push', {
-        body: { site_id, include_bot },
+        body: { site_id, months },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -205,17 +233,17 @@ export function useRequestManualPayment() {
   return useMutation({
     mutationFn: async ({
       site_id,
-      include_bot,
+      months,
       mpesa_receipt_number,
     }: {
       site_id: string;
-      include_bot: boolean;
+      months: SubscriptionMonths;
       mpesa_receipt_number?: string;
     }): Promise<string> => {
       const { data, error } = await supabase.rpc('request_manual_subscription_payment', {
         p_site_id: site_id,
-        p_includes_bot: include_bot,
         p_mpesa_receipt_number: mpesa_receipt_number || undefined,
+        p_months: months,
       });
       if (error) throw error;
       return data as string;

@@ -1,5 +1,5 @@
-// Initiates a Safaricom Daraja STK Push for a site's tier price (+ the
-// WhatsApp bot add-on if requested), called from the "Pay / Renew" action
+// Initiates a Safaricom Daraja STK Push for a site's subscription (1, 3 or
+// 12 months; the WhatsApp assistant comes with Pro), called from the "Pay / Renew" action
 // in the contractor/super-admin UI. Requires a signed-in user
 // (verify_jwt = true in config.toml).
 //
@@ -39,13 +39,10 @@ const MPESA_CALLBACK_URL = Deno.env.get('MPESA_CALLBACK_URL');
 const DARAJA_BASE_URL =
   MPESA_ENV === 'production' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke';
 
-// Kept in sync manually with src/lib/pricing.ts (a Deno Edge Function can't
-// import from src/lib) - if these prices change, update both places.
-// src/test/pricingConsistency.test.ts fails if they (or the database) disagree.
-const TIER_PRICING: Record<string, { base: number; withBot: number }> = {
-  field_ops: { base: 2500, withBot: 4000 },
-  pro: { base: 5000, withBot: 7000 },
-};
+// No price table here: the amount comes from the database's
+// quote_subscription() (20261229090000_pricing_model.sql), the same
+// calculation the manual payment path records, so this function can't drift.
+const VALID_MONTHS = [1, 3, 12];
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -94,16 +91,20 @@ Deno.serve(async (req) => {
     return json({ error: 'Missing Authorization header' }, 401);
   }
 
-  let payload: { site_id?: string; include_bot?: boolean };
+  let payload: { site_id?: string; months?: number };
   try {
     payload = await req.json();
   } catch {
     return json({ error: 'Invalid JSON body' }, 400);
   }
 
-  const { site_id, include_bot } = payload;
+  const { site_id } = payload;
+  const months = payload.months ?? 1;
   if (!site_id) {
     return json({ error: 'Missing site_id' }, 400);
+  }
+  if (!VALID_MONTHS.includes(months)) {
+    return json({ error: 'months must be 1, 3 or 12' }, 400);
   }
 
   if (!MPESA_CONSUMER_KEY || !MPESA_CONSUMER_SECRET || !MPESA_SHORTCODE || !MPESA_PASSKEY || !MPESA_CALLBACK_URL) {
@@ -135,11 +136,16 @@ Deno.serve(async (req) => {
     return json({ error: 'Site not found or you are not authorized for this site' }, 403);
   }
 
-  const tierPricing = TIER_PRICING[site.subscription_tier];
-  if (!tierPricing) {
-    return json({ error: `Unknown subscription tier: ${site.subscription_tier}` }, 500);
+  // Runs as the caller, so quote_subscription() checks they own the site.
+  const { data: quote, error: quoteError } = await callerClient
+    .rpc('quote_subscription', { p_months: months, p_site_id: site_id })
+    .single();
+  if (quoteError || !quote) {
+    return json({ error: quoteError?.message ?? 'Could not price this subscription' }, 400);
   }
-  const includesBot = include_bot === true;
+  const amount = Number((quote as { amount: number | string }).amount);
+  const multiSiteDiscount = (quote as { multi_site_discount: boolean }).multi_site_discount;
+  const includesBot = site.subscription_tier === 'pro';
 
   const { data: profile, error: profileError } = await callerClient
     .from('profiles')
@@ -167,7 +173,6 @@ Deno.serve(async (req) => {
 
   const timestamp = darajaTimestamp(new Date());
   const password = btoa(`${MPESA_SHORTCODE}${MPESA_PASSKEY}${timestamp}`);
-  const amount = includesBot ? tierPricing.withBot : tierPricing.base;
 
   const stkResp = await fetch(`${DARAJA_BASE_URL}/mpesa/stkpush/v1/processrequest`, {
     method: 'POST',
@@ -200,6 +205,8 @@ Deno.serve(async (req) => {
     site_id,
     amount,
     includes_bot: includesBot,
+    months,
+    multi_site_discount: multiSiteDiscount,
     phone_number: normalizedPhone,
     checkout_request_id: stkData.CheckoutRequestID,
     merchant_request_id: stkData.MerchantRequestID,

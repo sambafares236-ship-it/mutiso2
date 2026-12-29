@@ -9,6 +9,12 @@
 
 ## Open
 
+- **Prod has schema with no migration in this repo, and prod's migration history is out of step**
+  - Area/files: `supabase/migrations/`, `src/integrations/supabase/types.ts`
+  - Details: Found 2026-12-29 (read-only checks). (1) Prod has `subcontractor_payment`, `subcontractor_is_compliant()`, `generate_subcontractor_payment()`, `tool_inventory.cost_per_hour` / `is_active` and `subcontractor_work_order.value`, which are used by the app (subcontractor payments, heavy-equipment time tracking) but defined in **no** migration file, so dev doesn't have them and those screens can't work there. `types.ts` was generated from prod, so regenerating it from dev breaks the build. (2) Prod's migration history is missing 4 repo migrations: `pro_tier_trial`, `site_trades` and `payroll_cadence_and_recalculate` were applied by hand (their objects exist), and `free_whatsapp_bot_month` was never applied. A plain `db push --include-all` to prod would try to rerun the hand-applied three.
+  - Fix outline: dump the missing objects' definitions from prod into a new migration (apply to dev); mark the 3 hand-applied migrations as applied on prod with `supabase migration repair`; then push `free_whatsapp_bot_month` and later migrations normally.
+  - Status: Open — blocks pushing `20261229090000_pricing_model.sql` to prod cleanly
+
 - **Site History feed can silently truncate busy periods at 1000 rows per table**
   - Area/files: `src/hooks/useSiteReport.tsx` (13 unpaged queries feeding the History feed and group counts)
   - Details: PostgREST caps a single response at the project's max-rows setting (1000 by default), and `useSiteReport` doesn't page. A busy site (e.g. 20 workers x 60+ days of attendance) can exceed that in one table, so the feed and its grouped counts ("18 people marked present") could be incomplete with no error. The CSV exports in `src/lib/csvExports.ts` now page through results, so downloads are complete even when the on-screen feed is not.

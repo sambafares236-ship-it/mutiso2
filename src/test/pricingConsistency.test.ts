@@ -1,36 +1,30 @@
-// Guards against the three copies of the subscription prices drifting apart:
-// the app (src/lib/pricing.ts), the M-Pesa STK function (its own copy, since a
-// Deno Edge Function can't import from src/lib), and the latest definition of
-// each database function that computes the manual-payment amount. They did
-// drift once (app/STK at 3000/6000 while the database said 2500/5000).
+// Guards the subscription pricing against drift between the app
+// (src/lib/pricing.ts) and the database, which records every amount
+// (public.subscription_price() in the latest migration that defines it).
+// They drifted once already: the app showed 3,000 / 6,000 while the database
+// recorded 2,500 / 5,000.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { TIER_PRICING } from '@/lib/pricing';
-
-type Prices = Record<string, { base: number; withBot: number }>;
+import {
+  MONTHLY_PRICE,
+  MULTI_SITE_DISCOUNT_PERCENT,
+  PREPAY_DISCOUNT_PERCENT,
+  SUBSCRIPTION_TERMS,
+  TRIAL_DAYS,
+  subscriptionPrice,
+  type SubscriptionMonths,
+  type SubscriptionTier,
+} from '@/lib/pricing';
 
 const root = process.cwd();
 const migrationsDir = join(root, 'supabase', 'migrations');
+const TIERS: SubscriptionTier[] = ['field_ops', 'pro'];
 
-const PRICED_DB_FUNCTIONS = [
-  'create_site_with_manual_payment',
-  'request_manual_subscription_payment',
-];
-
-function stkPrices(): Prices {
-  const src = readFileSync(join(root, 'supabase/functions/mpesa-stk-push/index.ts'), 'utf8');
-  const prices: Prices = {};
-  for (const m of src.matchAll(/(\w+):\s*\{\s*base:\s*(\d+),\s*withBot:\s*(\d+)\s*\}/g)) {
-    prices[m[1]] = { base: Number(m[2]), withBot: Number(m[3]) };
-  }
-  return prices;
-}
-
-// Body of the most recent `create or replace function public.<name>(` across
+// Body of the most recent `create [or replace] function public.<name>(` across
 // all migrations, in filename (timestamp) order.
 function latestFunctionBody(name: string): { file: string; body: string } {
-  const header = new RegExp(`create or replace function public\\.${name}\\(`, 'i');
+  const header = new RegExp(`create (or replace )?function public\\.${name}\\(`, 'i');
   let latest: { file: string; body: string } | undefined;
   for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
     const sql = readFileSync(join(migrationsDir, file), 'utf8');
@@ -44,30 +38,69 @@ function latestFunctionBody(name: string): { file: string; body: string } {
   return latest;
 }
 
-function dbPrices(body: string): Prices {
-  const prices: Prices = {};
-  for (const m of body.matchAll(/when\s+\w+\s*=\s*'(\w+)'(\s+and\s+p_includes_bot)?\s+then\s+(\d+)/gi)) {
-    const tier = m[1];
-    prices[tier] ??= { base: NaN, withBot: NaN };
-    prices[tier][m[2] ? 'withBot' : 'base'] = Number(m[3]);
+function grid(price: (t: SubscriptionTier, m: SubscriptionMonths, multi: boolean) => number) {
+  const out: Record<string, number> = {};
+  for (const t of TIERS) for (const m of SUBSCRIPTION_TERMS) for (const multi of [false, true]) {
+    out[`${t}/${m}/${multi ? 'multi' : 'single'}`] = price(t, m, multi);
   }
-  return prices;
+  return out;
+}
+
+// Re-implements the database formula from the constants written in the
+// latest subscription_price() definition.
+function dbPriceFunction() {
+  const { file, body } = latestFunctionBody('subscription_price');
+  const tier: Record<string, number> = {};
+  for (const m of body.matchAll(/when '(\w+)' then (\d+)/g)) tier[m[1]] = Number(m[2]);
+  const term: Record<number, number> = {};
+  for (const m of body.matchAll(/when (\d+) then (\d+)/g)) term[Number(m[1])] = Number(m[2]);
+  const multi = Number(body.match(/when p_multi_site then (\d+)/)?.[1]);
+  const divisor = Number(body.match(/\/ (\d+)\.0/)?.[1]);
+  const step = Number(body.match(/\) \* (\d+)\s*$/m)?.[1]);
+  const price = (t: SubscriptionTier, m: SubscriptionMonths, isMulti: boolean) =>
+    Math.round((tier[t] * m * term[m] * (isMulti ? multi : 100)) / divisor) * step;
+  return { file, tier, term, multi, price };
 }
 
 describe('subscription pricing stays in sync', () => {
-  it('uses the agreed prices in the app', () => {
-    expect(TIER_PRICING).toEqual({
-      field_ops: { base: 2500, withBot: 4000 },
-      pro: { base: 5000, withBot: 7000 },
+  it('the app uses the agreed 2026-12-29 price sheet', () => {
+    expect(MONTHLY_PRICE).toEqual({ field_ops: 2500, pro: 5000 });
+    expect(PREPAY_DISCOUNT_PERCENT).toEqual({ 1: 0, 3: 5, 12: 15 });
+    expect(MULTI_SITE_DISCOUNT_PERCENT).toBe(10);
+    expect(TRIAL_DAYS).toBe(14);
+    expect(grid(subscriptionPrice)).toEqual({
+      'field_ops/1/single': 2500, 'field_ops/1/multi': 2250,
+      'field_ops/3/single': 7150, 'field_ops/3/multi': 6400,
+      'field_ops/12/single': 25500, 'field_ops/12/multi': 22950,
+      'pro/1/single': 5000, 'pro/1/multi': 4500,
+      'pro/3/single': 14250, 'pro/3/multi': 12850,
+      'pro/12/single': 51000, 'pro/12/multi': 45900,
     });
   });
 
-  it('M-Pesa STK function matches the app', () => {
-    expect(stkPrices()).toEqual(TIER_PRICING);
+  it('the latest database subscription_price() matches the app for every plan, term and discount', () => {
+    const db = dbPriceFunction();
+    expect(db.tier, `tier prices in ${db.file}`).toEqual(MONTHLY_PRICE);
+    expect(grid(db.price), `prices in ${db.file}`).toEqual(grid(subscriptionPrice));
   });
 
-  it.each(PRICED_DB_FUNCTIONS)('latest database %s matches the app', (name) => {
-    const { file, body } = latestFunctionBody(name);
-    expect(dbPrices(body), `prices in ${file}`).toEqual(TIER_PRICING);
+  it.each(['create_site_with_manual_payment', 'request_manual_subscription_payment'])(
+    'latest %s prices through subscription_price(), with no amounts of its own',
+    (name) => {
+      const { file, body } = latestFunctionBody(name);
+      expect(body, file).toMatch(/public\.subscription_price\(/);
+      expect(body, file).not.toMatch(/then \d{4,}/);
+    },
+  );
+
+  it('the M-Pesa STK function asks the database for the price', () => {
+    const src = readFileSync(join(root, 'supabase/functions/mpesa-stk-push/index.ts'), 'utf8');
+    expect(src).toMatch(/rpc\('quote_subscription'/);
+    expect(src).not.toMatch(/base:\s*\d+/);
+  });
+
+  it('the database trial length matches the app', () => {
+    const { file, body } = latestFunctionBody('start_trial_site');
+    expect(body, file).toContain(`interval '${TRIAL_DAYS} days'`);
   });
 });

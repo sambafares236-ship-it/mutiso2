@@ -1953,7 +1953,9 @@ export type Database = {
           initiated_at: string
           initiated_by: string | null
           merchant_request_id: string | null
+          months: number
           mpesa_receipt_number: string | null
+          multi_site_discount: boolean
           payment_method: string
           phone_number: string
           site_id: string
@@ -1968,7 +1970,9 @@ export type Database = {
           initiated_at?: string
           initiated_by?: string | null
           merchant_request_id?: string | null
+          months?: number
           mpesa_receipt_number?: string | null
+          multi_site_discount?: boolean
           payment_method?: string
           phone_number: string
           site_id: string
@@ -1983,7 +1987,9 @@ export type Database = {
           initiated_at?: string
           initiated_by?: string | null
           merchant_request_id?: string | null
+          months?: number
           mpesa_receipt_number?: string | null
+          multi_site_discount?: boolean
           payment_method?: string
           phone_number?: string
           site_id?: string
@@ -2791,6 +2797,7 @@ export type Database = {
         Args: {
           p_includes_bot?: boolean
           p_location?: string
+          p_months?: number
           p_mpesa_receipt_number?: string
           p_site_name: string
           p_subscription_tier?: string
@@ -2916,6 +2923,17 @@ export type Database = {
         Args: { p_session_id: string }
         Returns: undefined
       }
+      quote_subscription: {
+        Args: {
+          p_months?: number
+          p_site_id?: string
+          p_subscription_tier?: string
+        }
+        Returns: {
+          amount: number
+          multi_site_discount: boolean
+        }[]
+      }
       recompute_milestone_auto_status: {
         Args: { p_milestone_id: string }
         Returns: undefined
@@ -2927,6 +2945,7 @@ export type Database = {
       request_manual_subscription_payment: {
         Args: {
           p_includes_bot?: boolean
+          p_months?: number
           p_mpesa_receipt_number?: string
           p_site_id: string
         }
@@ -2960,6 +2979,10 @@ export type Database = {
           p_tool_id: string
         }
         Returns: string
+      }
+      subscription_price: {
+        Args: { p_months: number; p_multi_site: boolean; p_tier: string }
+        Returns: number
       }
       stop_usage_session: {
         Args: { p_meter_reading?: number; p_session_id: string }

@@ -4,13 +4,22 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { Building, X, Loader2, Send, CheckCircle2, Sparkles } from 'lucide-react';
-import { useCreateSiteWithManualPayment, useStartTrialSite } from '@/hooks/useSubscriptionPayment';
+import { useCreateSiteWithManualPayment, useStartTrialSite, useSubscriptionQuote } from '@/hooks/useSubscriptionPayment';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { TIER_PRICING, TIER_LABEL, type SubscriptionTier } from '@/lib/pricing';
+import {
+  MONTHLY_PRICE,
+  MULTI_SITE_DISCOUNT_PERCENT,
+  TERM_LABEL,
+  TIER_LABEL,
+  TRIAL_DAYS,
+  type SubscriptionMonths,
+  type SubscriptionTier,
+} from '@/lib/pricing';
+import { QuoteAmount, SubscriptionTermPicker } from '@/components/SubscriptionTermPicker';
 import { MANUAL_PAYMENT_PHONE_DISPLAY } from '@/lib/payment';
 import { formatKES } from '@/lib/utils';
 import { cn } from '@/lib/utils';
@@ -21,27 +30,23 @@ const detailsSchema = z.object({
 });
 type DetailsValues = z.infer<typeof detailsSchema>;
 
-// A plan is a (tier, bot) pair. The WhatsApp add-on used to be an unchecked
-// checkbox on the payment step, which is why every site created before this
-// had it switched off - people skipped past it without registering that the
-// assistant existed, then reported the bot as broken. It is now one of the
-// plans you pick, so choosing it is a decision rather than something you have
-// to notice.
-type PlanId = 'field_ops' | 'field_ops_bot' | 'pro' | 'pro_bot' | 'trial';
+// The WhatsApp assistant is part of Pro (2026-12-29 pricing), not a separate
+// add-on, so a plan is just a tier. How many months to pay for (1/3/12) is
+// chosen on the payment step.
+type PlanId = SubscriptionTier | 'trial';
 
 interface PlanOption {
-  id: PlanId;
+  id: SubscriptionTier;
   tier: SubscriptionTier;
-  bot: boolean;
-  price: number;
+  blurb: string;
 }
 
 const PLANS: PlanOption[] = [
-  { id: 'field_ops', tier: 'field_ops', bot: false, price: TIER_PRICING.field_ops.base },
-  { id: 'pro', tier: 'pro', bot: false, price: TIER_PRICING.pro.base },
+  { id: 'field_ops', tier: 'field_ops', blurb: 'Daily site operations, safety and incident alerts' },
+  { id: 'pro', tier: 'pro', blurb: 'Everything in Field Ops, plus planning, finance and the WhatsApp assistant' },
 ];
 
-// Trial is a full Pro-tier site for 7 days, no payment. Kept as a distinct
+// Trial is a full Pro-tier site for TRIAL_DAYS days, no payment. Kept as a distinct
 // pseudo-plan rather than a PlanOption entry since it has no price and
 // skips the payment step entirely (see handleStartTrial below).
 
@@ -55,8 +60,8 @@ interface CreateSiteWizardProps {
 // beside it (create_site_with_manual_payment() inserts both atomically).
 //
 // Trial is the one exception to that "payment first" rule: an eligible
-// contractor (trial_used_at still null on their profile) sees a Free 7-Day
-// Trial option on the plan step. Picking it calls start_trial_site()
+// contractor (trial_used_at still null on their profile) sees a free
+// TRIAL_DAYS-day trial option on the plan step. Picking it calls start_trial_site()
 // directly and skips the payment step entirely - the site goes active with
 // full Pro-tier access immediately, no admin approval needed. One trial per
 // account: once used, trial_used_at is set and this option stops appearing
@@ -69,6 +74,7 @@ export function CreateSiteWizard({ onClose }: CreateSiteWizardProps) {
   const [step, setStep] = useState<'details' | 'plan' | 'payment' | 'done'>('details');
   const [details, setDetails] = useState<DetailsValues | null>(null);
   const [plan, setPlan] = useState<PlanId | null>(null);
+  const [months, setMonths] = useState<SubscriptionMonths>(1);
   const [mpesaCode, setMpesaCode] = useState('');
   const [trialSiteName, setTrialSiteName] = useState<string | null>(null);
 
@@ -94,6 +100,7 @@ export function CreateSiteWizard({ onClose }: CreateSiteWizardProps) {
   };
 
   const selected = PLANS.find((p) => p.id === plan) ?? null;
+  const quote = useSubscriptionQuote({ months, tier: selected?.tier });
 
   // Trial has no payment step - the site is created active immediately, so
   // this goes straight from the plan step to 'done'.
@@ -120,7 +127,7 @@ export function CreateSiteWizard({ onClose }: CreateSiteWizardProps) {
         site_name: details.site_name,
         location: details.location,
         subscription_tier: selected.tier,
-        include_bot: selected.bot,
+        months,
         mpesa_receipt_number: mpesaCode || undefined,
       });
       setStep('done');
@@ -192,15 +199,15 @@ export function CreateSiteWizard({ onClose }: CreateSiteWizardProps) {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 font-medium text-foreground">
                     <Sparkles className="w-4 h-4 text-primary" />
-                    Free 7-Day Trial
+                    Free {TRIAL_DAYS}-Day Trial
                   </span>
                   <span className="font-display text-xl text-primary">
                     {formatKES(0)}
-                    <span className="text-xs text-muted-foreground font-sans">/wk</span>
+                    <span className="text-xs text-muted-foreground font-sans"> for {TRIAL_DAYS} days</span>
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Full {TIER_LABEL.pro} access on one site, no payment required. One trial per account.
+                  Full {TIER_LABEL.pro} access on one site, WhatsApp assistant included, no payment required. One trial per account.
                 </p>
               </button>
             )}
@@ -222,10 +229,11 @@ export function CreateSiteWizard({ onClose }: CreateSiteWizardProps) {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-foreground">{TIER_LABEL[p.tier]}</span>
                     <span className="font-display text-xl text-primary">
-                      {formatKES(p.price)}
+                      {formatKES(MONTHLY_PRICE[p.tier])}
                       <span className="text-xs text-muted-foreground font-sans">/mo</span>
                     </span>
                   </div>
+                  <p className="text-xs text-muted-foreground mt-1">{p.blurb}</p>
                 </button>
               ))}
             </div>
@@ -257,12 +265,26 @@ export function CreateSiteWizard({ onClose }: CreateSiteWizardProps) {
             <p className="text-sm text-foreground">
               {details.site_name} &mdash; {TIER_LABEL[selected.tier]}
             </p>
+            <div className="space-y-2">
+              <Label>Pay for</Label>
+              <SubscriptionTermPicker
+                tier={selected.tier}
+                value={months}
+                onChange={setMonths}
+                multiSite={quote.data?.multi_site_discount ?? false}
+              />
+            </div>
             <div className="rounded-lg border border-border bg-secondary/30 p-3 space-y-1">
               <p className="text-sm text-foreground">
-                Send <span className="font-medium">{formatKES(selected.price)}</span> via M-Pesa
-                (Send Money) to:
+                Send <QuoteAmount amount={quote.data?.amount} isLoading={quote.isLoading} /> for{' '}
+                {TERM_LABEL[months]} via M-Pesa (Send Money) to:
               </p>
               <p className="font-display text-2xl text-primary">{MANUAL_PAYMENT_PHONE_DISPLAY}</p>
+              {quote.data?.multi_site_discount && (
+                <p className="text-xs text-success">
+                  Includes your {MULTI_SITE_DISCOUNT_PERCENT}% multi-site discount.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="mpesa_code">M-Pesa confirmation code (optional)</Label>
@@ -282,7 +304,7 @@ export function CreateSiteWizard({ onClose }: CreateSiteWizardProps) {
               size="touch"
               className="w-full"
               onClick={handleReportPayment}
-              disabled={createSite.isPending}
+              disabled={createSite.isPending || !quote.data}
             >
               {createSite.isPending ? (
                 <Loader2 className="w-5 h-5 mr-2 animate-spin" />
@@ -302,7 +324,7 @@ export function CreateSiteWizard({ onClose }: CreateSiteWizardProps) {
             </p>
             <p className="text-sm text-muted-foreground max-w-xs">
               {trialSiteName
-                ? `Your 7-day free trial has started with full ${TIER_LABEL.pro} access. Add a plan any time from Billing before it ends.`
+                ? `Your ${TRIAL_DAYS}-day free trial has started with full ${TIER_LABEL.pro} access. Add a plan any time from Billing before it ends.`
                 : "We'll confirm your payment and an admin will review the site shortly. You can check its status from Your Sites."}
             </p>
             <Button variant="outline" onClick={onClose}>

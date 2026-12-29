@@ -40,23 +40,25 @@
 - Tools and heavy equipment checkout, return and maintenance history
 
 **Subscriptions and billing**
-- Two plans, billed per site per month (see Pricing below), plus a free 7-day Pro trial
+- Two plans, billed per site for 1, 3 or 12 months with prepay and multi-site discounts (see Pricing below), plus a free 14-day Pro trial
 - Payment-first onboarding: a site is created together with its payment, and goes live once an admin confirms the payment and approves the site
 - M-Pesa payments: contractors send the amount by M-Pesa and report it in the app, and a super admin confirms it
 - Database-enforced lockout when a subscription expires, plus renewal reminders
 
 ## Pricing
 
-Per site, per month, in KES:
+Per site, per month, in KES. No VAT.
 
-| Plan | Price | Includes |
-|------|-------|----------|
-| **Field Ops & Safety** | 2,500 | Attendance, materials, diary, photos; incidents, toolbox talks, inspections, permits; tool checkout and return; real-time severe-incident WhatsApp/email alerts |
-| **Pro** | 5,000 | Everything in Field Ops & Safety, plus defects, milestones, schedule/Gantt, budget, payroll, variation orders, subcontractors, heavy plant, and weekly and monthly email digests |
-| Free trial | 0 for 7 days | Full Pro on one site, no payment upfront, one per contractor |
+| Plan | Monthly | 3 months (save 5%) | 12 months (save 15%) | Includes |
+|------|---------|--------------------|----------------------|----------|
+| **Field Ops & Safety** | 2,500 | 7,150 | 25,500 | Attendance, materials, diary, photos; incidents, toolbox talks, inspections, permits; tool checkout and return; real-time severe-incident WhatsApp/email alerts |
+| **Pro** | 5,000 | 14,250 | 51,000 | Everything in Field Ops & Safety, plus defects, milestones, schedule/Gantt, budget, payroll, variation orders, subcontractors, heavy plant, weekly and monthly email digests, and the **WhatsApp assistant** |
+| Free trial | 0 for 14 days | | | Full Pro on one site, no payment upfront, one per contractor |
 
-- **WhatsApp assistant add-on:** priced at 4,000 (Field Ops & Safety) and 7,000 (Pro) per site per month, but not currently offered in the app.
-- **Where prices live:** `src/lib/pricing.ts` (the app), `supabase/functions/mpesa-stk-push/index.ts` (M-Pesa STK) and the database functions `create_site_with_manual_payment()` / `request_manual_subscription_payment()`. `src/test/pricingConsistency.test.ts` fails if any of them disagree.
+- **Multi-site discount:** 10% off a site when its owner already has 2 other active, paid sites (so from the 3rd site on), on any term. For example Pro for 12 months on a 3rd site is 45,900.
+- **Rounding:** monthly price x months, less the prepay discount, less the multi-site discount, rounded to the nearest KES 50.
+- **WhatsApp assistant:** included in Pro and the trial, not sold separately. Field Ops sites that paid for the old add-on keep it until their next renewal.
+- **Where prices live:** the database is the source of truth: `subscription_price()` and `quote_subscription()` in `supabase/migrations/20261229090000_pricing_model.sql`. The app shows quotes from the database and mirrors the formula in `src/lib/pricing.ts` for the landing page; `src/test/pricingConsistency.test.ts` fails if they disagree. The M-Pesa STK function has no prices of its own.
 - **Payment mode:** `src/lib/payment.ts` sets `PAYMENT_MODE = 'manual'`. Automated M-Pesa STK Push (Daraja) is built but switched off until production Daraja credentials are in place.
 
 ## WhatsApp assistant and automations (n8n)
