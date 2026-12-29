@@ -21,9 +21,8 @@
   - Progress: (1) is done on dev: `20261229100000_capture_prod_only_schema.sql` was generated from prod's own catalog (read-only) and is idempotent. Verified that a second run on dev changes nothing and errors on nothing, and a full re-inventory diff of dev against prod leaves only the expected pricing-model and `free_whatsapp_bot_month` differences. Enums, extensions, sequences and views also match. `types.ts` is generated from dev again.
   - Done on prod 2026-12-29 (owner approved): the 3 hand-applied versions were marked applied with `migration repair`, and the view lock-down (`20261229100100`) was pushed.
   - `free_whatsapp_bot_month` pushed to prod 2026-12-29 (owner approved). Its backfill matched 0 sites (no active, unexpired site without the paid add-on), so no existing rows changed; checked read-only before and after.
-  - Remaining (prod, needs owner approval): push `pricing_model` and the capture migration (a no-op there), then the app. Use `db push --include-all`, because these versions are older than the already-applied `20261229100100`.
-  - Follow-up: the captured functions keep Postgres's default EXECUTE grant to `anon`. Each checks `auth.uid()` itself, so this isn't a known hole, but revoking `anon` would be tighter.
-  - Status: Open on prod
+  - Done 2026-12-29 (owner approved): `pricing_model` and the capture migration pushed to prod. Because the lock-down went first, the capture's `create or replace view` reset the view's `security_barrier` (grants survived); `20261229100200` put it back on both projects. Afterwards a full inventory (1005 objects), views, enums, extensions and sequences are identical on dev and prod.
+  - Status: Resolved 2026-12-29 (the anon EXECUTE follow-up above is still open)
 
 - **Site History feed can silently truncate busy periods at 1000 rows per table**
   - Area/files: `src/hooks/useSiteReport.tsx` (13 unpaged queries feeding the History feed and group counts)
