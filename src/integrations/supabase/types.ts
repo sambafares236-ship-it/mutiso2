@@ -10,32 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -59,6 +34,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           activity_code?: string | null
           actual_end?: string | null
@@ -135,6 +111,7 @@ export type Database = {
           depends_on_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           activity_id: string
           created_at?: string
@@ -178,6 +155,7 @@ export type Database = {
           site_id: string
           subcontractor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           activity_id?: string | null
           amount: number
@@ -251,6 +229,7 @@ export type Database = {
           site_id: string
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date?: string
@@ -305,6 +284,7 @@ export type Database = {
           unit: string | null
           unit_rate: number
         }
+        ComputedFields: never
         Insert: {
           activity_id?: string | null
           created_at?: string
@@ -314,7 +294,7 @@ export type Database = {
           item_code: string
           quantity: number
           site_id: string
-          total_amount?: number | null
+          total_amount?: never
           unit?: string | null
           unit_rate: number
         }
@@ -327,7 +307,7 @@ export type Database = {
           item_code?: string
           quantity?: number
           site_id?: string
-          total_amount?: number | null
+          total_amount?: never
           unit?: string | null
           unit_rate?: number
         }
@@ -366,6 +346,7 @@ export type Database = {
           id: string
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_id?: string | null
           budgeted_amount: number
@@ -424,6 +405,7 @@ export type Database = {
           tool_id: string | null
           worker_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cert_name: string
           cert_number?: string | null
@@ -473,6 +455,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "certification_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "tool_inventory_foreman"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "certification_worker_id_fkey"
             columns: ["worker_id"]
             isOneToOne: false
@@ -499,6 +488,7 @@ export type Database = {
           verified_at: string | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           activity_id?: string | null
           created_at?: string
@@ -571,6 +561,7 @@ export type Database = {
           site_id: string
           tool_id: string
         }
+        ComputedFields: never
         Insert: {
           cost?: number | null
           created_at?: string
@@ -619,6 +610,13 @@ export type Database = {
             referencedRelation: "tool_inventory"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "equipment_maintenance_log_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "tool_inventory_foreman"
+            referencedColumns: ["id"]
+          },
         ]
       }
       incident_log: {
@@ -637,6 +635,7 @@ export type Database = {
           site_id: string
           workers_involved: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string
           closed_at?: string | null
@@ -691,17 +690,18 @@ export type Database = {
           flagged_count: number
           id: string
           inspected_by: string
-          results: Json
+          results: NonNullable<Json>
           site_id: string
           template_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date?: string
           flagged_count?: number
           id?: string
           inspected_by: string
-          results: Json
+          results: NonNullable<Json>
           site_id: string
           template_id: string
         }
@@ -711,7 +711,7 @@ export type Database = {
           flagged_count?: number
           id?: string
           inspected_by?: string
-          results?: Json
+          results?: NonNullable<Json>
           site_id?: string
           template_id?: string
         }
@@ -744,21 +744,22 @@ export type Database = {
           category: string
           created_at: string
           id: string
-          items: Json
+          items: NonNullable<Json>
           name: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
           id?: string
-          items: Json
+          items: NonNullable<Json>
           name: string
         }
         Update: {
           category?: string
           created_at?: string
           id?: string
-          items?: Json
+          items?: NonNullable<Json>
           name?: string
         }
         Relationships: []
@@ -775,6 +776,7 @@ export type Database = {
           used: boolean
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -823,6 +825,7 @@ export type Database = {
           site_id: string
           unit: string | null
         }
+        ComputedFields: never
         Insert: {
           current_quantity?: number
           id?: string
@@ -868,6 +871,7 @@ export type Database = {
           site_id: string
           unit: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -920,6 +924,7 @@ export type Database = {
           supplier: string | null
           unit: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -964,17 +969,18 @@ export type Database = {
       n8n_chat_histories: {
         Row: {
           id: number
-          message: Json
+          message: NonNullable<Json>
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
-          message: Json
+          message: NonNullable<Json>
           session_id: string
         }
         Update: {
           id?: number
-          message?: Json
+          message?: NonNullable<Json>
           session_id?: string
         }
         Relationships: []
@@ -989,6 +995,7 @@ export type Database = {
           related_id: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1027,6 +1034,7 @@ export type Database = {
           status: string
           work_completed_value: number
         }
+        ComputedFields: never
         Insert: {
           certificate_number: number
           certified_at?: string | null
@@ -1093,6 +1101,7 @@ export type Database = {
           payroll_run_id: string
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           advances?: number
           daily_rate: number
@@ -1147,6 +1156,7 @@ export type Database = {
           week_end: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1191,6 +1201,7 @@ export type Database = {
           receipt_photo_url: string | null
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -1239,6 +1250,7 @@ export type Database = {
           trial_used_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email_address?: string | null
@@ -1273,6 +1285,7 @@ export type Database = {
           resource_type: string
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_id?: string | null
           category: string
@@ -1327,6 +1340,7 @@ export type Database = {
           locked_at: string
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           created_by: string
           id?: string
@@ -1368,6 +1382,7 @@ export type Database = {
           planned_end: string | null
           planned_start: string | null
         }
+        ComputedFields: never
         Insert: {
           activity_code?: string | null
           activity_id?: string | null
@@ -1412,6 +1427,7 @@ export type Database = {
           is_active: boolean
           site_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by?: string | null
@@ -1460,6 +1476,7 @@ export type Database = {
           site_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           contract_document_url?: string | null
           contract_type?: string | null
@@ -1517,6 +1534,7 @@ export type Database = {
           site_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           activity_id?: string | null
           category?: string
@@ -1574,6 +1592,7 @@ export type Database = {
           site_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1622,6 +1641,7 @@ export type Database = {
           site_id: string
           uploaded_by: string
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           category?: string
@@ -1666,6 +1686,49 @@ export type Database = {
           },
         ]
       }
+      site_trades: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_custom: boolean
+          name: string
+          site_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_custom?: boolean
+          name: string
+          site_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_custom?: boolean
+          name?: string
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_trades_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_trades_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_reminder_queue"
+            referencedColumns: ["site_id"]
+          },
+        ]
+      }
       sites: {
         Row: {
           approved_at: string | null
@@ -1688,7 +1751,9 @@ export type Database = {
           subscription_tier: string
           updated_at: string
           whatsapp_bot_enabled: boolean
+          whatsapp_bot_free_until: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -1710,6 +1775,7 @@ export type Database = {
           subscription_tier?: string
           updated_at?: string
           whatsapp_bot_enabled?: boolean
+          whatsapp_bot_free_until?: string | null
         }
         Update: {
           approved_at?: string | null
@@ -1732,6 +1798,7 @@ export type Database = {
           subscription_tier?: string
           updated_at?: string
           whatsapp_bot_enabled?: boolean
+          whatsapp_bot_free_until?: string | null
         }
         Relationships: []
       }
@@ -1749,6 +1816,7 @@ export type Database = {
           site_id: string
           trade: string | null
         }
+        ComputedFields: never
         Insert: {
           company_name: string
           contact_name?: string | null
@@ -1792,61 +1860,6 @@ export type Database = {
           },
         ]
       }
-      subcontractor_work_order: {
-        Row: {
-          created_at: string
-          created_by: string
-          description: string
-          id: string
-          site_id: string
-          status: string
-          subcontractor_id: string
-          value: number | null
-        }
-        Insert: {
-          created_at?: string
-          created_by: string
-          description: string
-          id?: string
-          site_id: string
-          status?: string
-          subcontractor_id: string
-          value?: number | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          description?: string
-          id?: string
-          site_id?: string
-          status?: string
-          subcontractor_id?: string
-          value?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "subcontractor_work_order_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "subcontractor_work_order_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "subscription_reminder_queue"
-            referencedColumns: ["site_id"]
-          },
-          {
-            foreignKeyName: "subcontractor_work_order_subcontractor_id_fkey"
-            columns: ["subcontractor_id"]
-            isOneToOne: false
-            referencedRelation: "subcontractor"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       subcontractor_payment: {
         Row: {
           actual_cost_id: string | null
@@ -1867,6 +1880,7 @@ export type Database = {
           work_completed_value: number
           work_order_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actual_cost_id?: string | null
           certified_at?: string | null
@@ -1943,6 +1957,62 @@ export type Database = {
           },
         ]
       }
+      subcontractor_work_order: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          site_id: string
+          status: string
+          subcontractor_id: string
+          value: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          description: string
+          id?: string
+          site_id: string
+          status?: string
+          subcontractor_id: string
+          value?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          site_id?: string
+          status?: string
+          subcontractor_id?: string
+          value?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontractor_work_order_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcontractor_work_order_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_reminder_queue"
+            referencedColumns: ["site_id"]
+          },
+          {
+            foreignKeyName: "subcontractor_work_order_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscription_payment: {
         Row: {
           amount: number
@@ -1961,6 +2031,7 @@ export type Database = {
           site_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           checkout_request_id: string
@@ -2027,6 +2098,7 @@ export type Database = {
           tool_id: string
           worker_id: string | null
         }
+        ComputedFields: never
         Insert: {
           checked_out_at?: string
           checked_out_by: string
@@ -2078,45 +2150,17 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tool_checkout_log_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "tool_inventory_foreman"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tool_checkout_log_worker_id_fkey"
             columns: ["worker_id"]
             isOneToOne: false
             referencedRelation: "workers_master"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      site_trades: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          id: string
-          is_custom: boolean
-          name: string
-          site_id: string
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          is_custom?: boolean
-          name: string
-          site_id: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          id?: string
-          is_custom?: boolean
-          name?: string
-          site_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "site_trades_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
             referencedColumns: ["id"]
           },
         ]
@@ -2136,6 +2180,7 @@ export type Database = {
           tool_id_number: string | null
           tool_name: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           condition_notes?: string | null
@@ -2190,6 +2235,7 @@ export type Database = {
           meter_reading: number | null
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           event_at?: string
           event_type: string
@@ -2229,6 +2275,7 @@ export type Database = {
           status: string
           tool_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ended_at?: string | null
@@ -2275,6 +2322,13 @@ export type Database = {
             referencedRelation: "tool_inventory"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "tool_usage_session_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "tool_inventory_foreman"
+            referencedColumns: ["id"]
+          },
         ]
       }
       toolbox_talk_attendance: {
@@ -2284,6 +2338,7 @@ export type Database = {
           toolbox_talk_id: string
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2322,6 +2377,7 @@ export type Database = {
           site_id: string
           topic: string
         }
+        ComputedFields: never
         Insert: {
           conducted_by: string
           created_at?: string
@@ -2362,6 +2418,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2389,6 +2446,7 @@ export type Database = {
           time_impact_days: number | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           cost_impact?: number | null
           created_at?: string
@@ -2438,6 +2496,7 @@ export type Database = {
           responder_id: string
           variation_order_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2475,6 +2534,7 @@ export type Database = {
           time_out: string | null
           visitor_name: string
         }
+        ComputedFields: never
         Insert: {
           company?: string | null
           created_at?: string
@@ -2530,6 +2590,7 @@ export type Database = {
           unit: string | null
           waste_type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -2587,6 +2648,7 @@ export type Database = {
           valid_from: string | null
           valid_to: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_by?: string | null
           created_at?: string
@@ -2648,6 +2710,7 @@ export type Database = {
           trade: string | null
           worker_id_number: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           daily_rate?: number | null
@@ -2700,6 +2763,7 @@ export type Database = {
           subscription_tier: string | null
           whatsapp_bot_enabled: boolean | null
         }
+        ComputedFields: never
         Relationships: []
       }
       tool_inventory_foreman: {
@@ -2715,6 +2779,33 @@ export type Database = {
           status: string | null
           tool_id_number: string | null
           tool_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          condition_notes?: string | null
+          created_at?: string | null
+          current_holder_name?: string | null
+          id?: string | null
+          is_active?: boolean | null
+          meter_unit?: string | null
+          site_id?: string | null
+          status?: string | null
+          tool_id_number?: string | null
+          tool_name?: string | null
+        }
+        Update: {
+          category?: string | null
+          condition_notes?: string | null
+          created_at?: string | null
+          current_holder_name?: string | null
+          id?: string | null
+          is_active?: boolean | null
+          meter_unit?: string | null
+          site_id?: string | null
+          status?: string | null
+          tool_id_number?: string | null
+          tool_name?: string | null
         }
         Relationships: [
           {
@@ -2736,8 +2827,12 @@ export type Database = {
     }
     Functions: {
       _extend_site_subscription: {
-        Args: { p_includes_bot: boolean; p_site_id: string }
+        Args: { p_includes_bot: boolean; p_months?: number; p_site_id: string }
         Returns: undefined
+      }
+      _owner_multi_site_eligible: {
+        Args: { p_owner: string; p_site_id: string }
+        Returns: boolean
       }
       add_site_trade: {
         Args: { p_name: string; p_site_id: string }
@@ -2830,13 +2925,6 @@ export type Database = {
         Args: { p_site_id: string; p_week_end: string; p_week_start: string }
         Returns: string
       }
-      get_ungenerated_payroll_periods: {
-        Args: { p_site_id: string }
-        Returns: {
-          period_start: string
-          period_end: string
-        }[]
-      }
       generate_subcontractor_payment: {
         Args: {
           p_retention_percentage?: number
@@ -2847,9 +2935,12 @@ export type Database = {
         }
         Returns: string
       }
-      subcontractor_is_compliant: {
-        Args: { p_subcontractor_id: string }
-        Returns: boolean
+      get_ungenerated_payroll_periods: {
+        Args: { p_site_id: string }
+        Returns: {
+          period_end: string
+          period_start: string
+        }[]
       }
       has_role: {
         Args: {
@@ -2980,13 +3071,17 @@ export type Database = {
         }
         Returns: string
       }
-      subscription_price: {
-        Args: { p_months: number; p_multi_site: boolean; p_tier: string }
-        Returns: number
-      }
       stop_usage_session: {
         Args: { p_meter_reading?: number; p_session_id: string }
         Returns: undefined
+      }
+      subcontractor_is_compliant: {
+        Args: { p_subcontractor_id: string }
+        Returns: boolean
+      }
+      subscription_price: {
+        Args: { p_months: number; p_multi_site: boolean; p_tier: string }
+        Returns: number
       }
       verify_defect: { Args: { p_defect_id: string }; Returns: undefined }
     }
@@ -3007,12 +3102,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3036,11 +3131,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3061,11 +3156,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3086,11 +3181,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3103,11 +3198,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -3117,9 +3212,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: ["super_admin", "contractor", "admin", "foreman"],
