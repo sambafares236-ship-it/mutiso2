@@ -34,3 +34,6 @@ supabase/.temp
 *.sln
 *.sw?
 .e2e-scratch/
+
+# Local-only dev files and secrets
+.local-dev/
