@@ -9,6 +9,11 @@
 
 ## Open
 
+- **WhatsApp assistant moved from n8n into Supabase; needs a Gemini key**
+  - Area/files: `supabase/functions/whatsapp-bot`, `supabase/functions/_shared/bot.ts`, `20261229120000_whatsapp_bot.sql`, `whatsapp-sender/src/inbound.mjs`
+  - Details: Found 2026-12-29: n8n on Railway returns "Application not found" and the `mutiso-test5` ngrok tunnel is offline, so the old chatbot (and every n8n alert) stopped. Replacement: Evolution `jengaops-main` webhook (MESSAGES_UPSERT) -> sender on the private Docker network -> `whatsapp-bot` (x-sender-secret) -> reply sent by the sender. Contractors only, and only sites where `site_whatsapp_bot_active()`; unknown numbers and foremen get no reply (the number has ordinary chats). On dev and prod. Prod contractor "mutiso ai" resolves with site Emali (assistant included). Contractors now message 254734955274, not the old bot number.
+  - Status: Open. Set `GEMINI_API_KEY` (optional `GEMINI_MODEL`, default gemini-2.5-flash) on prod, then test a real conversation. The other n8n alerts are also down; they need moving to the outbox.
+
 - **WhatsApp sender (handover Part 3) runs in Docker on the office PC; tested on dev**
   - Area/files: `whatsapp-local/` (compose file, README), `whatsapp-sender/` (the sender)
   - Details: The owner moved Part 3 back from Railway to Docker on the PC (2026-12-29). Running on this PC: Evolution API `v2.3.7` (pinned; bound to 127.0.0.1:8080 only), its own Postgres, and the sender. All three use named volumes and `restart: unless-stopped`. Instance `jengaops-main` is linked to 254734955274 (state open). Since 2026-12-29 the sender points at **production** `send-messages` (it was tested on dev first), and its heartbeat reaches production (state `open`). Dev has no sender now. Docker is capped at 3 GB through `%USERPROFILE%\.wslconfig`. First real send 2026-12-29: queued on dev to the owner's test account (254700920985, opted in), delivered once in 12 s on the first attempt, and the owner confirmed it arrived once. Also tested: 8 unit tests, plus a live run against dev with a fake Evolution (delivered, paced, heartbeat, killed after a send and restarted, sent exactly once). The Railway CLI is installed but unused.
