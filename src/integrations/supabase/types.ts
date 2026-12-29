@@ -3225,6 +3225,13 @@ export type Database = {
         Args: { p_label?: string; p_site_id: string }
         Returns: string
       }
+      set_whatsapp_opt_in: {
+        Args: { p_opt_in: boolean }
+        Returns: {
+          whatsapp_opted_in_at: string
+          whatsapp_opted_out_at: string
+        }[]
+      }
       site_whatsapp_bot_active: { Args: { _site_id: string }; Returns: boolean }
       start_trial_site: {
         Args: { p_location?: string; p_site_name: string }

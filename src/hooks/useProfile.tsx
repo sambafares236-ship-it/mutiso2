@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { normalizeKenyanPhone } from '@/lib/phone';
+export { isWhatsAppOptedIn } from '@/lib/whatsappOptIn';
 import type { Database } from '@/integrations/supabase/types';
 
 export type Profile = Database['public']['Tables']['profiles']['Row'];
@@ -114,6 +115,23 @@ export function useUpdateProfile() {
       return { emailConfirmationPending, newEmail: authEmailChanged ? email : null };
     },
     onSuccess: (_result, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['profile', variables.userId] });
+    },
+  });
+}
+/**
+ * Turns WhatsApp messages on or off. Goes through set_whatsapp_opt_in() so
+ * the time is recorded by the server; the columns can't be written directly.
+ */
+export function useSetWhatsAppOptIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ optIn }: { userId: string; optIn: boolean }) => {
+      const { data, error } = await supabase.rpc('set_whatsapp_opt_in', { p_opt_in: optIn });
+      if (error) throw error;
+      return data?.[0] ?? null;
+    },
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['profile', variables.userId] });
     },
   });

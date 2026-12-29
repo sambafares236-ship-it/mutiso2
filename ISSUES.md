@@ -11,7 +11,7 @@
 
 - **Message outbox (handover Part 2) is built but not switched on anywhere**
   - Area/files: `20261229110000_message_outbox.sql`, `supabase/functions/send-messages`, `supabase/functions/automation-health`
-  - Details: Applied to dev and tested there (rolled back, plus a real 3-sender concurrency run whose test rows were deleted). Not yet on prod, functions not deployed, and no secrets set, so cron calls do nothing. Email needs Resend and a domain the owner controls (`jengaops.vercel.app` won't do). There is no opt-in UI yet: `profiles.whatsapp_opted_in_at` must be set before any contractor/foreman WhatsApp can be queued. Sent and failed rows are kept indefinitely; add a retention job if the table grows.
+  - Details: Applied to dev and tested there (rolled back, plus a real 3-sender concurrency run whose test rows were deleted). Not yet on prod, functions not deployed, and no secrets set, so cron calls do nothing. Email needs Resend and a domain the owner controls (`jengaops.vercel.app` won't do). WhatsApp is for contractors only (foremen excluded at the database level); contractors opt in from Settings. Sent and failed rows are kept indefinitely; add a retention job if the table grows.
   - Status: Open: waiting for owner approval to push and deploy, and for Part 3 (local sender)
 
 - **SECURITY (prod): anyone with the public anon key can insert tool rows into any site through `tool_inventory_foreman`**

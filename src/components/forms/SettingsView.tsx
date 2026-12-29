@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 import { Settings as SettingsIcon, X, Loader2, MessageCircle, Mail, Smartphone, HardHat } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
+import { isWhatsAppOptedIn, useProfile, useSetWhatsAppOptIn, useUpdateProfile, type Profile } from '@/hooks/useProfile';
 import { useAdminSites, useSiteForeman } from '@/hooks/useSite';
 import { normalizeKenyanPhone, formatKenyanPhone } from '@/lib/phone';
 import { Button } from '@/components/ui/button';
@@ -230,8 +230,8 @@ export function SettingsView({ onClose, showPaymentNumber = false }: SettingsVie
                 {...register('phone_number')}
               />
               <p className="text-xs text-muted-foreground">
-                The WhatsApp assistant recognises you by this number, and site alerts are sent
-                here. Changing it takes effect immediately.
+                The WhatsApp assistant recognises you by this number. If you turn on WhatsApp
+                messages below, site alerts are sent here too. Changing it takes effect immediately.
               </p>
               {normalizedPhone && (
                 <p className="text-xs text-success">Saved as {formatKenyanPhone(normalizedPhone)}</p>
@@ -280,6 +280,8 @@ export function SettingsView({ onClose, showPaymentNumber = false }: SettingsVie
           </form>
         )}
 
+        {!isLoading && user?.id && <WhatsAppMessagesSection userId={user.id} profile={profile ?? null} />}
+
         {/* This view is never shown to a foreman (see Index.tsx), so every
             viewer here is a contractor/admin - safe to always show their
             sites' foremen without further role gating. */}
@@ -287,6 +289,66 @@ export function SettingsView({ onClose, showPaymentNumber = false }: SettingsVie
           <AssignedForemenSection />
         </div>
       </div>
+    </div>
+  );
+}
+
+// WhatsApp opt-in. Only contractors and admins ever see Settings (Index.tsx),
+// and the database refuses foreman accounts too: foremen don't get WhatsApp.
+function WhatsAppMessagesSection({ userId, profile }: { userId: string; profile: Profile | null }) {
+  const setOptIn = useSetWhatsAppOptIn();
+  const optedIn = isWhatsAppOptedIn(profile);
+  const savedPhone = normalizeKenyanPhone(profile?.phone_number ?? '');
+  const since = optedIn ? profile?.whatsapp_opted_in_at : profile?.whatsapp_opted_out_at;
+
+  const toggle = async () => {
+    try {
+      await setOptIn.mutateAsync({ userId, optIn: !optedIn });
+      toast.success(optedIn ? 'WhatsApp messages turned off' : 'WhatsApp messages turned on', {
+        description: optedIn
+          ? 'We will stop sending you WhatsApp messages.'
+          : `We will send site alerts and reminders to ${formatKenyanPhone(savedPhone)}.`,
+      });
+    } catch (e) {
+      toast.error('Could not change WhatsApp messages', {
+        description: e instanceof Error ? e.message : 'Please try again.',
+      });
+    }
+  };
+
+  return (
+    <div className="mt-8 pt-6 border-t border-border space-y-3">
+      <h3 className="flex items-center gap-2 font-semibold">
+        <MessageCircle className="w-4 h-4 text-muted-foreground" />
+        WhatsApp messages
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        Get site alerts and subscription reminders on WhatsApp. These go to you only, not to
+        your foremen. You can turn them off here at any time.
+      </p>
+      <p className="text-sm" aria-live="polite">
+        {optedIn ? (
+          <span className="text-success">
+            On{savedPhone ? ` for ${formatKenyanPhone(savedPhone)}` : ''}
+            {since ? ` since ${new Date(since).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Off</span>
+        )}
+      </p>
+      {!savedPhone && !optedIn && (
+        <p className="text-xs text-destructive">Save your WhatsApp number above first.</p>
+      )}
+      <Button
+        type="button"
+        variant={optedIn ? 'outline' : 'construction'}
+        className="w-full"
+        disabled={setOptIn.isPending || (!optedIn && !savedPhone)}
+        onClick={toggle}
+      >
+        {setOptIn.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+        {optedIn ? 'Turn off WhatsApp messages' : 'Turn on WhatsApp messages'}
+      </Button>
     </div>
   );
 }
