@@ -187,6 +187,16 @@ describe('whatsapp-bot', () => {
     expect(await (await handleWhatsAppBot(req(msg('hi')), nokey.deps)).json()).toEqual({ reply: MESSAGES.unavailable, outcome: 'llm_not_configured' });
   });
 
+  it('marks an answer cut off at the length limit instead of sending half a sentence silently', async () => {
+    const { deps, modelBodies } = setup({
+      contractor: contractor([{ site_id: SITE_A, site_name: 'Kilimani', bot_active: true }]),
+      model: () => ({ choices: [{ finish_reason: 'length', message: { role: 'assistant', content: 'Fares has the most, ahead of *Ms' } }] }),
+    });
+    const res = await (await handleWhatsAppBot(req(msg('who came most?')), deps)).json();
+    expect(res.reply).toMatch(/Answer cut short/);
+    expect(modelBodies[0].max_tokens).toBe(4096);
+  });
+
   it('sends today\'s history to the model in order', async () => {
     const { deps, modelBodies } = setup({
       contractor: contractor([{ site_id: SITE_A, site_name: 'Kilimani', bot_active: true }]),

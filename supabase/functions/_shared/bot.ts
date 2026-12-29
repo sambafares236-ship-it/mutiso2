@@ -68,7 +68,8 @@ const HOURLY_LIMIT = 30;
 const MAX_TOOL_ROUNDS = 4;
 const DEFAULT_MODEL = 'deepseek-chat';
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
-const LLM_TIMEOUT_MS = 45_000;
+const LLM_TIMEOUT_MS = 60_000;
+const MAX_OUTPUT_TOKENS = 4096;
 
 // Kenya is UTC+3 all year (no daylight saving).
 export function nairobiDayStart(now: Date): Date {
@@ -102,6 +103,7 @@ Rules:
 - NEVER invent, guess or reuse a site_id that is not in the list above.
 - Use query_site_data for questions about: attendance, deliveries, usage (materials used), inventory, incidents, defects, diary (daily site activity log), progress (percent complete, milestones, overdue activities), payroll, visitors, certifications, permits, budget.
 - If a query returns no data, say so plainly. Never make data up.
+- If an earlier answer in this chat was wrong, say so plainly and give the right figure. Don't invent a reason for the mistake.
 - Quote totals exactly as the data gives them (for example spent_to_date or all_time). Never add up a partial list such as recent_weeks and present it as a total, and follow any note in the data.
 - You can only read data. You cannot change anything in JengaOps; tell them to use the app for that.
 - Keep answers short and conversational, as plain WhatsApp text: no tables, no headings. Use single asterisks for *bold*, single underscores for _italic_, short lines and dash bullets.
@@ -169,7 +171,7 @@ async function runTool(args: Record<string, unknown> | undefined, sites: Site[],
   return data ?? { result: 'no data' };
 }
 
-async function callModel(body: Record<string, unknown>, deps: BotDeps): Promise<{ content: string | null; tool_calls?: ToolCall[] }> {
+async function callModel(body: Record<string, unknown>, deps: BotDeps): Promise<{ content: string | null; tool_calls?: ToolCall[]; truncated: boolean }> {
   const base = (deps.env('DEEPSEEK_BASE_URL') || DEFAULT_BASE_URL).replace(/\/+$/, '');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), LLM_TIMEOUT_MS);
@@ -182,9 +184,14 @@ async function callModel(body: Record<string, unknown>, deps: BotDeps): Promise<
     });
     const text = await res.text();
     if (!res.ok) throw new Error(`DeepSeek HTTP ${res.status}: ${text.slice(0, 300)}`);
-    const msg = JSON.parse(text)?.choices?.[0]?.message;
+    const choice = JSON.parse(text)?.choices?.[0];
+    const msg = choice?.message;
     if (!msg) throw new Error('DeepSeek returned no message');
-    return { content: msg.content ?? null, tool_calls: Array.isArray(msg.tool_calls) && msg.tool_calls.length ? msg.tool_calls : undefined };
+    return {
+      content: msg.content ?? null,
+      tool_calls: Array.isArray(msg.tool_calls) && msg.tool_calls.length ? msg.tool_calls : undefined,
+      truncated: choice.finish_reason === 'length',
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -196,10 +203,16 @@ export async function answer(contractor: Contractor, sites: Site[], history: Bot
   const tools = [toolDeclaration(sites)];
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const last = round === MAX_TOOL_ROUNDS;
-    const msg = await callModel({ messages, temperature: 0.3, max_tokens: 1024, ...(last ? {} : { tools }) }, deps);
+    // Generous: the model thinks before answering and that counts against this limit.
+    const msg = await callModel({ messages, temperature: 0.3, max_tokens: MAX_OUTPUT_TOKENS, ...(last ? {} : { tools }) }, deps);
     if (!msg.tool_calls || last) {
       const text = (msg.content ?? '').trim();
       if (!text) throw new Error('DeepSeek returned an empty answer');
+      // Never send half a sentence as if it were the whole answer.
+      if (msg.truncated) {
+        console.error('DeepSeek answer cut off at the length limit');
+        return toWhatsAppText(text) + '\n\n_(Answer cut short. Ask me a narrower question.)_';
+      }
       return toWhatsAppText(text);
     }
     messages.push({ role: 'assistant', content: msg.content, tool_calls: msg.tool_calls });
