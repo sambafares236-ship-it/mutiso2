@@ -11,7 +11,6 @@ interface SubscriptionBillingViewProps {
   siteId: string;
   siteName: string;
   subscriptionTier: SubscriptionTier;
-  whatsappBotEnabled: boolean;
   subscriptionEnd: string | null;
   onClose: () => void;
 }
@@ -36,7 +35,6 @@ export function SubscriptionBillingView({
   siteId,
   siteName,
   subscriptionTier,
-  whatsappBotEnabled,
   subscriptionEnd,
   onClose,
 }: SubscriptionBillingViewProps) {
@@ -72,7 +70,7 @@ export function SubscriptionBillingView({
             <div className="flex items-center justify-between">
               <p className="font-medium text-foreground">
                 {TIER_LABEL[subscriptionTier]}
-                {whatsappBotEnabled ? ' + WhatsApp Bot' : ''}
+                {subscriptionTier === 'pro' ? ' · WhatsApp assistant included' : ''}
               </p>
             </div>
             {subscriptionEnd ? (

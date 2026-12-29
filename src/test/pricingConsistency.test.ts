@@ -104,8 +104,15 @@ describe('subscription pricing stays in sync', () => {
     expect(body, file).toContain(`interval '${TRIAL_DAYS} days'`);
   });
 
-  it('a newly approved site gets the assistant free for as long as the trial', () => {
+  it('approving a site gives no free assistant window (the assistant is Pro only)', () => {
     const { file, body } = latestFunctionBody('approve_site');
-    expect(body, file).toMatch(new RegExp(`whatsapp_bot_free_until = \\(current_date \\+ interval '${TRIAL_DAYS} days'\\)`));
+    expect(body, file).not.toMatch(/whatsapp_bot_free_until\s*=/);
+  });
+
+  it('the assistant is decided by the Pro tier alone', () => {
+    const { file, body } = latestFunctionBody('site_whatsapp_bot_active');
+    expect(body, file).toContain("subscription_tier = 'pro'");
+    expect(body, file).not.toContain('whatsapp_bot_enabled');
+    expect(body, file).not.toContain('whatsapp_bot_free_until');
   });
 });

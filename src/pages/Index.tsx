@@ -308,7 +308,7 @@ function ContractorView() {
                 {site.location && <p className="text-sm text-muted-foreground">{site.location}</p>}
                 <p className="text-xs text-muted-foreground mt-1">
                   {TIER_LABEL[tier]}
-                  {site.whatsapp_bot_enabled ? ' + WhatsApp Bot' : ''}
+                  {tier === 'pro' ? ' · WhatsApp assistant included' : ''}
                 </p>
                 {site.subscription_end && (
                   <p className={`text-xs mt-0.5 ${expired ? 'text-destructive' : expiringSoon ? 'text-primary' : 'text-muted-foreground'}`}>
@@ -423,7 +423,6 @@ function ContractorView() {
           siteId={billingSite.id}
           siteName={billingSite.site_name}
           subscriptionTier={billingSite.subscription_tier}
-          whatsappBotEnabled={billingSite.whatsapp_bot_enabled}
           subscriptionEnd={billingSite.subscription_end}
           onClose={() => setBillingSite(null)}
         />
@@ -547,7 +546,7 @@ function ClientRow({ client }: { client: ClientRosterEntry }) {
                 <p className="text-foreground">{site.site_name}</p>
                 <p className="text-xs text-muted-foreground">
                   {TIER_LABEL[site.subscription_tier as 'field_ops' | 'pro']}
-                  {site.whatsapp_bot_enabled ? ' + WhatsApp Bot' : ''} · {site.foreman_count}{' '}
+                  {site.subscription_tier === 'pro' ? ' · WhatsApp assistant' : ''} · {site.foreman_count}{' '}
                   {site.foreman_count === 1 ? 'foreman' : 'foremen'}
                 </p>
                 {site.subscription_end && (

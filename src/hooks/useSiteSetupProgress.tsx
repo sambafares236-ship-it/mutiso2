@@ -94,7 +94,9 @@ export function useSiteSetupProgress(siteId: string | undefined, tier?: 'field_o
         {
           id: 'attendance',
           label: 'Log your first day of attendance',
-          description: 'Once a day is marked, the WhatsApp assistant can answer about your site.',
+          description: isPro
+            ? 'Once a day is marked, the WhatsApp assistant can answer about your site.'
+            : 'Once a day is marked, attendance shows up in your reports and payroll.',
           done: attendance > 0,
         },
       ];
