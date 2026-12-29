@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createInboundHandler, parseEvolutionEvent, startInboundServer } from '../src/inbound.mjs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInboundHandler, createLidResolver, parseEvolutionEvent, startInboundServer } from '../src/inbound.mjs';
 
 const NOW = 1_800_000_000;
 const ev = (data, event = 'messages.upsert') => ({ event, instance: 'jengaops-main', data });
@@ -77,4 +80,15 @@ test('the webhook endpoint needs the token path and answers at once', async () =
   server.close();
   assert.equal(got.length, 1);
   assert.equal(got[0].phone, '254712345678');
+});
+
+test('maps a bare @lid sender to its phone number from the WhatsApp session files', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lid-'));
+  mkdirSync(join(dir, 'instance-uuid'));
+  writeFileSync(join(dir, 'instance-uuid', 'lid-mapping-231709291335758_reverse.json'), '"254700920985"');
+  const resolve = createLidResolver(dir);
+  const lid = base({ key: { remoteJid: '231709291335758@lid', addressingMode: 'lid' } });
+  assert.equal(parseEvolutionEvent(ev(lid), NOW, resolve).phone, '254700920985');
+  assert.equal(parseEvolutionEvent(ev(base({ key: { remoteJid: '999999999999@lid' } })), NOW, resolve), null);
+  assert.equal(resolve('../../etc/passwd'), null);
 });

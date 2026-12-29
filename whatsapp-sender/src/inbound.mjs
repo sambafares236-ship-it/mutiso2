@@ -8,6 +8,8 @@
 // filters out what is clearly not a person writing to us.
 
 import { createServer } from 'node:http';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const KE_PHONE = /^254[17][0-9]{8}$/;
 const MAX_AGE_SECONDS = 300;
@@ -27,7 +29,27 @@ function textOf(message) {
 
 // Returns { waMessageId, phone, text } for a message a person sent us, else null.
 // text is null for non-text messages (photos, voice notes, stickers...).
-export function parseEvolutionEvent(body, nowSeconds = Math.floor(Date.now() / 1000)) {
+// WhatsApp's session keeps lid-mapping-<lid>_reverse.json -> "<phone>" for every
+// contact it has linked. The sender mounts Evolution's instance folder read-only
+// to use it when a message arrives addressed by @lid with no phone number on it.
+export function createLidResolver(dir) {
+  const cache = new Map();
+  return (lid) => {
+    if (!/^[0-9]{5,25}$/.test(lid)) return null;
+    if (cache.has(lid)) return cache.get(lid);
+    let subdirs = [];
+    try { subdirs = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return null; }
+    for (const sub of subdirs) {
+      try {
+        const pn = String(JSON.parse(readFileSync(join(dir, sub, `lid-mapping-${lid}_reverse.json`), 'utf8')));
+        if (/^[0-9]{8,15}$/.test(pn)) { cache.set(lid, pn); return pn; }
+      } catch { /* not in this instance */ }
+    }
+    return null;
+  };
+}
+
+export function parseEvolutionEvent(body, nowSeconds = Math.floor(Date.now() / 1000), resolveLid = () => null) {
   if (!body || typeof body !== 'object') return null;
   const event = String(body.event ?? '').toLowerCase().replace(/_/g, '.');
   if (event !== 'messages.upsert') return null;
@@ -37,7 +59,11 @@ export function parseEvolutionEvent(body, nowSeconds = Math.floor(Date.now() / 1
   const jid = key.remoteJid;
   if (typeof jid !== 'string' || jid.endsWith('@g.us') || jid.endsWith('@broadcast') || jid.endsWith('@newsletter')) return null;
   // Newer WhatsApp accounts can appear as a private "@lid" id; the phone number is then in an alt field.
-  const phone = phoneFromJid(jid) ?? phoneFromJid(key.remoteJidAlt) ?? phoneFromJid(key.senderPn) ?? phoneFromJid(data.senderPn);
+  let phone = phoneFromJid(jid) ?? phoneFromJid(key.remoteJidAlt) ?? phoneFromJid(key.senderPn) ?? phoneFromJid(data.senderPn);
+  if (!phone && jid.endsWith('@lid')) {
+    const pn = resolveLid(jid.split('@')[0].split(':')[0]);
+    if (pn) phone = phoneFromJid(`${pn}@s.whatsapp.net`);
+  }
   if (!phone) return null;
   // Ignore anything old (history replayed after a reconnect).
   const ts = Number(data.messageTimestamp);
@@ -81,7 +107,16 @@ export function createInboundHandler({ askBot, provider, log = console }) {
   };
 }
 
-export function startInboundServer({ port = 3000, token, onMessage, log = console }) {
+// A message from someone else that was skipped: log its addressing (never its text),
+// so a sender we can't map to a phone number is visible.
+function logSkipped(body, log) {
+  const data = Array.isArray(body?.data) ? body.data[0] : body?.data;
+  if (String(body?.event ?? '').toLowerCase().replace(/_/g, '.') !== 'messages.upsert' || !data?.key || data.key.fromMe) return;
+  const { remoteJid, remoteJidAlt, senderPn, senderLid, participant, addressingMode } = data.key;
+  log.log(`skipped inbound: ${JSON.stringify({ remoteJid, remoteJidAlt, senderPn, senderLid, participant, addressingMode, dataSenderPn: data.senderPn, dataKeys: Object.keys(data) })}`);
+}
+
+export function startInboundServer({ port = 3000, token, onMessage, resolveLid, log = console }) {
   const path = `/evolution/${token}`;
   const server = createServer((req, res) => {
     if (req.method !== 'POST' || req.url !== path) {
@@ -99,8 +134,10 @@ export function startInboundServer({ port = 3000, token, onMessage, log = consol
       // Answer Evolution straight away; the bot can take several seconds.
       res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"ok":true}');
       try {
-        const msg = parseEvolutionEvent(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const msg = parseEvolutionEvent(body, undefined, resolveLid);
         if (msg) onMessage(msg);
+        else logSkipped(body, log);
       } catch (e) {
         log.error(`bad webhook body: ${e.message}`);
       }

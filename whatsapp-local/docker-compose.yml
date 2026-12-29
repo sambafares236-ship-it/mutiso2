@@ -63,6 +63,9 @@ services:
       INBOUND_TOKEN: ${INBOUND_TOKEN:-}
     volumes:
       - sender-state:/data
+      # Read-only: WhatsApp's lid-mapping files, to find the phone number of a
+      # sender WhatsApp addresses by a private @lid id.
+      - evolution-instances:/wa-session:ro
 
 volumes:
   evolution-db:

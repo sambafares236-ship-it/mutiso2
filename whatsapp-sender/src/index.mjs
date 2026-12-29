@@ -3,7 +3,7 @@ import { createEvolution } from './evolution.mjs';
 import { createOutbox } from './outbox.mjs';
 import { openSentLog } from './sentLog.mjs';
 import { createSender } from './sender.mjs';
-import { createBotClient, createInboundHandler, startInboundServer } from './inbound.mjs';
+import { createBotClient, createInboundHandler, createLidResolver, startInboundServer } from './inbound.mjs';
 
 const required = ['SEND_MESSAGES_URL', 'WHATSAPP_SENDER_SECRET', 'EVOLUTION_URL', 'EVOLUTION_API_KEY'];
 const missing = required.filter((k) => !process.env[k]);
@@ -37,7 +37,8 @@ if (process.env.INBOUND_TOKEN) {
     askBot: createBotClient({ url: botUrl, secret: process.env.WHATSAPP_SENDER_SECRET }),
     provider,
   });
-  inbound = startInboundServer({ port: Number(process.env.INBOUND_PORT || 3000), token: process.env.INBOUND_TOKEN, onMessage });
+  const resolveLid = createLidResolver(process.env.LID_MAP_DIR || '/wa-session');
+  inbound = startInboundServer({ port: Number(process.env.INBOUND_PORT || 3000), token: process.env.INBOUND_TOKEN, onMessage, resolveLid });
   console.log(`inbound assistant on: ${botUrl}`);
 }
 
