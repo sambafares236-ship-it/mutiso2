@@ -40,6 +40,7 @@ function setup(opts: {
 } = {}) {
   const rows: Row[] = [];
   const rpcCalls: { fn: string; args?: Record<string, unknown> }[] = [];
+  const historyFor: string[] = [];
   const modelBodies: Loose[] = [];
   const env: Record<string, string | undefined> = { WHATSAPP_SENDER_SECRET: SECRET, DEEPSEEK_API_KEY: 'k', ...opts.env };
   const deps: BotDeps = {
@@ -48,7 +49,7 @@ function setup(opts: {
     rpc: async (fn, args) => {
       rpcCalls.push({ fn, args });
       if (fn === 'bot_resolve_contractor') return { data: opts.contractor ?? null, error: null };
-      if (fn === 'bot_query_site_data') return { data: { attendance: [{ date: '2026-12-29', present: 12 }] }, error: null };
+      if (fn === 'bot_query_contractor_site') return { data: { attendance: [{ date: '2026-12-29', present: 12 }] }, error: null };
       return { data: null, error: { message: 'unknown rpc' } };
     },
     fetch: (async (_url: string, init: RequestInit) => {
@@ -64,12 +65,12 @@ function setup(opts: {
         rows.push({ role: 'user', content: text, wa, at: NOW });
         return 'new';
       },
-      async history() { return opts.history ?? []; },
+      async history(c) { historyFor.push(c); return opts.history ?? []; },
       async countUserMessagesSince() { return (opts.priorUserMessagesLastHour ?? 0) + rows.filter((r) => r.role === 'user').length; },
       async recordReply(_c, text) { rows.push({ role: 'assistant', content: text, at: NOW }); },
     },
   };
-  return { deps, rows, rpcCalls, modelBodies };
+  return { deps, rows, rpcCalls, modelBodies, historyFor };
 }
 
 const contractor = (sites: { site_id: string; site_name: string; bot_active: boolean }[]) => ({
@@ -143,7 +144,7 @@ describe('whatsapp-bot', () => {
     expect(first.messages[0].content).toContain(SITE_A);
     expect(first.messages[0].content).not.toContain(SITE_B);
     expect(first.tools[0].function.parameters.properties.site_id.enum).toEqual([SITE_A]);
-    expect(rpcCalls.find((c) => c.fn === 'bot_query_site_data')?.args).toEqual({ p_query_type: 'attendance', p_site_id: SITE_A, p_date_range_days: 7 });
+    expect(rpcCalls.find((c) => c.fn === 'bot_query_contractor_site')?.args).toEqual({ p_contractor_id: 'c1', p_query_type: 'attendance', p_site_id: SITE_A, p_date_range_days: 7 });
     // The tool call goes back as the assistant turn, then the result under the same id.
     const second = modelBodies[1].messages;
     expect(second.at(-2).tool_calls[0].id).toBe('call_1');
@@ -160,7 +161,7 @@ describe('whatsapp-bot', () => {
         : say('I can only see your own sites.'),
     });
     await handleWhatsAppBot(req(msg('payroll for the other site')), deps);
-    expect(rpcCalls.some((c) => c.fn === 'bot_query_site_data')).toBe(false);
+    expect(rpcCalls.some((c) => c.fn === 'bot_query_contractor_site')).toBe(false);
     expect(JSON.parse(modelBodies[1].messages.at(-1).content).error).toMatch(/not one of/);
   });
 
@@ -209,6 +210,20 @@ describe('whatsapp-bot', () => {
       { role: 'user', content: 'c' },
       { role: 'user', content: 'd' },
     ]);
+  });
+});
+
+describe('privacy between contractors', () => {
+  it('loads memory and runs lookups only for the contractor the number belongs to', async () => {
+    const { deps, rpcCalls, historyFor, modelBodies } = setup({
+      contractor: { contractor_id: 'owner-of-number', full_name: 'Wanjiku', sites: [{ site_id: SITE_A, site_name: 'Kilimani', bot_active: true }] },
+      model: (_b, n) => n === 1 ? callTool({ query_type: 'budget', site_id: SITE_A }) : say('ok'),
+    });
+    await handleWhatsAppBot(req(msg('how much have we spent?')), deps);
+    expect(rpcCalls[0]).toEqual({ fn: 'bot_resolve_contractor', args: { p_phone: '254712345678' } });
+    expect(historyFor).toEqual(['owner-of-number']);
+    expect(rpcCalls.find((c) => c.fn === 'bot_query_contractor_site')?.args?.p_contractor_id).toBe('owner-of-number');
+    expect(modelBodies[0].messages[0].content).toContain('Wanjiku');
   });
 });
 

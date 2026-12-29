@@ -10,7 +10,10 @@
 //   contractor with no usable site                     -> short canned reply
 //   contractor whose sites don't include the assistant -> short canned reply
 //   contractor with assistant sites                    -> AI answer (DeepSeek), which can only
-//     look up those sites (bot_query_site_data re-checks this itself)
+//     look up those sites (bot_query_contractor_site re-checks ownership and plan)
+//
+// Private per contractor: the sender's number resolves to exactly one account,
+// memory is loaded only for that account, and every lookup carries its id.
 
 import { type Deps, json, readJson, refuseUnlessSecret } from './automation.ts';
 
@@ -154,7 +157,7 @@ export function historyToMessages(system: string, history: BotTurn[], userText: 
   return out;
 }
 
-async function runTool(args: Record<string, unknown> | undefined, sites: Site[], deps: BotDeps): Promise<unknown> {
+async function runTool(contractorId: string, args: Record<string, unknown> | undefined, sites: Site[], deps: BotDeps): Promise<unknown> {
   const queryType = String(args?.query_type ?? '');
   const siteId = String(args?.site_id ?? '');
   if (!(QUERY_TYPES as readonly string[]).includes(queryType)) return { error: `query_type must be one of: ${QUERY_TYPES.join(', ')}` };
@@ -163,9 +166,12 @@ async function runTool(args: Record<string, unknown> | undefined, sites: Site[],
   let days = Number(args?.date_range_days ?? 30);
   if (!Number.isFinite(days)) days = 30;
   days = Math.min(365, Math.max(1, Math.round(days)));
-  const { data, error } = await deps.rpc('bot_query_site_data', { p_query_type: queryType, p_site_id: siteId, p_date_range_days: days });
+  // bot_query_contractor_site re-checks in the database that this contractor owns the site.
+  const { data, error } = await deps.rpc('bot_query_contractor_site', {
+    p_contractor_id: contractorId, p_query_type: queryType, p_site_id: siteId, p_date_range_days: days,
+  });
   if (error) {
-    console.error('bot_query_site_data failed:', error.message);
+    console.error('bot_query_contractor_site failed:', error.message);
     return { error: 'lookup failed' };
   }
   return data ?? { result: 'no data' };
@@ -219,7 +225,7 @@ export async function answer(contractor: Contractor, sites: Site[], history: Bot
     for (const call of msg.tool_calls) {
       let args: Record<string, unknown> | undefined;
       try { args = JSON.parse(call.function.arguments || '{}'); } catch { args = undefined; }
-      const result = call.function.name === 'query_site_data' ? await runTool(args, sites, deps) : { error: 'unknown tool' };
+      const result = call.function.name === 'query_site_data' ? await runTool(contractor.contractor_id, args, sites, deps) : { error: 'unknown tool' };
       messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
     }
   }
