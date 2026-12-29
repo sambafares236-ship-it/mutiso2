@@ -9,10 +9,10 @@
 
 ## Open
 
-- **WhatsApp sender (handover Part 3) moved from the office PC to Railway, built but not deployed**
-  - Area/files: `whatsapp-sender/` (README has the Railway setup)
-  - Details: Owner decision 2026-12-29: host Evolution API on Railway instead of Docker on the PC, so there's no PC uptime, sleep or login problem. The setup is three services: Postgres, `evolution-api` pinned to `v2.3.7` with private networking only (a public domain only while scanning the QR), and `whatsapp-sender`. The PC-specific done-when items become: survives a redeploy without a new QR scan, and with the sender stopped, messages wait and the owner is emailed (needs Resend). Tested so far: 8 unit tests, plus a live run against dev's send-messages with a fake Evolution (delivered, paced, heartbeat, killed after a send and restarted, sent exactly once). The Evolution variable names come from Railway templates and must be checked against the running image when deploying. Estimated about $5–7 a month in Railway usage.
-  - Status: Open: needs the owner's Railway login and cost approval, then the new SIM's QR scan and test numbers
+- **WhatsApp sender (handover Part 3) runs in Docker on the office PC; waiting for the QR scan**
+  - Area/files: `whatsapp-local/` (compose file, README), `whatsapp-sender/` (the sender)
+  - Details: The owner moved Part 3 back from Railway to Docker on the PC (2026-12-29). Running on this PC: Evolution API `v2.3.7` (pinned; bound to 127.0.0.1:8080 only), its own Postgres, and the sender. All three use named volumes and `restart: unless-stopped`. Instance `jengaops-main` is created and waiting for a QR scan. The sender points at **dev** `send-messages`, and its heartbeat reaches dev (`whatsapp-sender`, state `connecting`). Docker is capped at 3 GB through `%USERPROFILE%\.wslconfig`. Tested so far: 8 unit tests, plus a live run against dev with a fake Evolution (delivered, paced, heartbeat, killed after a send and restarted, sent exactly once). The Railway CLI is installed but unused.
+  - Status: Open. Owner: tick "Start Docker Desktop when you sign in", set sleep to never, and scan the QR code with the new SIM's phone (never 0700 920 985). Then send a real test to opted-in test numbers on dev. Production comes after Part 2 is on production.
 
 - **Message outbox (handover Part 2) is built but not switched on anywhere**
   - Area/files: `20261229110000_message_outbox.sql`, `supabase/functions/send-messages`, `supabase/functions/automation-health`

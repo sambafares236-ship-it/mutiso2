@@ -37,3 +37,4 @@ supabase/.temp
 
 # Local-only dev files and secrets
 .local-dev/
+whatsapp-local/.env

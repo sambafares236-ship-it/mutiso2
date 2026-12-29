@@ -1,0 +1,65 @@
+# JengaOps WhatsApp on the office PC (handover Part 3).
+#   evolution-api  WhatsApp Web bridge, instance "jengaops-main" (new SIM, never 0700 920 985)
+#   evolution-db   Postgres for Evolution's sessions
+#   sender         ../whatsapp-sender: pulls queued WhatsApp from Supabase and sends via Evolution
+# Evolution is bound to 127.0.0.1 only. Nothing listens publicly; every connection starts here,
+# so no tunnel (ngrok) is needed. Secrets come from .env (gitignored); see .env.example.
+name: jengaops-whatsapp
+
+services:
+  evolution-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD:?set EVOLUTION_DB_PASSWORD in .env}
+      POSTGRES_DB: evolution
+    volumes:
+      - evolution-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution"]
+      interval: 10s
+      retries: 10
+
+  evolution-api:
+    # Pinned. `latest` is an unreleased build, and 2.4.0 release candidates need licence activation.
+    image: evoapicloud/evolution-api:v2.3.7
+    restart: unless-stopped
+    depends_on:
+      evolution-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SERVER_URL: http://localhost:8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?set EVOLUTION_API_KEY in .env}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD}@evolution-db:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: jengaops
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      DEL_INSTANCE: "false"
+      LOG_LEVEL: ERROR,WARN,INFO
+    volumes:
+      - evolution-instances:/evolution/instances
+
+  sender:
+    build: ../whatsapp-sender
+    restart: unless-stopped
+    depends_on:
+      - evolution-api
+    environment:
+      SEND_MESSAGES_URL: ${SEND_MESSAGES_URL:?set SEND_MESSAGES_URL in .env}
+      WHATSAPP_SENDER_SECRET: ${WHATSAPP_SENDER_SECRET:?set WHATSAPP_SENDER_SECRET in .env}
+      EVOLUTION_URL: http://evolution-api:8080
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY}
+      EVOLUTION_INSTANCE: jengaops-main
+      STATE_DIR: /data
+    volumes:
+      - sender-state:/data
+
+volumes:
+  evolution-db:
+  evolution-instances:
+  sender-state:
