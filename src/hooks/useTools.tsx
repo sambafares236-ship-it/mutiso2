@@ -74,6 +74,8 @@ export function useUpdateEquipment() {
   return useMutation({
     mutationFn: async ({
       id,
+      // Pulled out only so it isn't written in the update; onSuccess reads it from variables.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       site_id,
       ...updates
     }: {
