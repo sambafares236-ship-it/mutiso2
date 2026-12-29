@@ -41,5 +41,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
+    // whatsapp-sender has its own Node test runner (npm test in that folder).
+    exclude: ['**/node_modules/**', 'whatsapp-sender/**'],
   },
 });

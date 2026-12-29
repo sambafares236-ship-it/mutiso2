@@ -9,6 +9,11 @@
 
 ## Open
 
+- **WhatsApp sender (handover Part 3) moved from the office PC to Railway, built but not deployed**
+  - Area/files: `whatsapp-sender/` (README has the Railway setup)
+  - Details: Owner decision 2026-12-29: host Evolution API on Railway instead of Docker on the PC, so there's no PC uptime, sleep or login problem. The setup is three services: Postgres, `evolution-api` pinned to `v2.3.7` with private networking only (a public domain only while scanning the QR), and `whatsapp-sender`. The PC-specific done-when items become: survives a redeploy without a new QR scan, and with the sender stopped, messages wait and the owner is emailed (needs Resend). Tested so far: 8 unit tests, plus a live run against dev's send-messages with a fake Evolution (delivered, paced, heartbeat, killed after a send and restarted, sent exactly once). The Evolution variable names come from Railway templates and must be checked against the running image when deploying. Estimated about $5–7 a month in Railway usage.
+  - Status: Open: needs the owner's Railway login and cost approval, then the new SIM's QR scan and test numbers
+
 - **Message outbox (handover Part 2) is built but not switched on anywhere**
   - Area/files: `20261229110000_message_outbox.sql`, `supabase/functions/send-messages`, `supabase/functions/automation-health`
   - Details: Applied to dev and tested there (rolled back, plus a real 3-sender concurrency run whose test rows were deleted). On dev (2026-12-29) both functions are deployed and configured (function secrets plus the two Vault entries), and cron calls them every minute / 5 minutes: an end-to-end run over HTTPS passed 15/15. Not on prod: no migration, no functions, no secrets, so nothing runs there. Email needs Resend and a domain the owner controls (`jengaops.vercel.app` won't do). WhatsApp is for contractors only (foremen excluded at the database level); contractors opt in from Settings. Sent and failed rows are kept indefinitely; add a retention job if the table grows.

@@ -1,0 +1,12 @@
+{
+  "name": "jengaops-whatsapp-sender",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sends queued WhatsApp messages from the JengaOps outbox through Evolution API. Runs on Railway.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test test/"
+  }
+}
