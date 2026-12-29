@@ -412,6 +412,16 @@ verify_jwt = true
 # protects itself instead.
 verify_jwt = false
 
+[functions.send-messages]
+# Called by pg_cron (x-cron-secret) and by the local WhatsApp sender
+# (x-sender-secret), neither of which has a Supabase session. The function
+# checks its own secret, in constant time. See supabase/functions/_shared/automation.ts.
+verify_jwt = false
+
+[functions.automation-health]
+# Called by pg_cron with x-cron-secret; checks it itself, like send-messages.
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

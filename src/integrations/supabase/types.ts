@@ -270,6 +270,31 @@ export type Database = {
           },
         ]
       }
+      automation_heartbeat: {
+        Row: {
+          component: string
+          details: NonNullable<Json>
+          last_seen_at: string
+          status: string
+          status_since: string
+        }
+        ComputedFields: never
+        Insert: {
+          component: string
+          details?: NonNullable<Json>
+          last_seen_at?: string
+          status?: string
+          status_since?: string
+        }
+        Update: {
+          component?: string
+          details?: NonNullable<Json>
+          last_seen_at?: string
+          status?: string
+          status_since?: string
+        }
+        Relationships: []
+      }
       boq_item: {
         Row: {
           activity_id: string | null
@@ -966,6 +991,84 @@ export type Database = {
           },
         ]
       }
+      message_outbox: {
+        Row: {
+          attempts: number
+          body: string
+          channel: string
+          created_at: string
+          dedupe_key: string
+          expires_at: string
+          id: string
+          kind: string
+          last_error: string | null
+          locked_until: string | null
+          next_attempt_at: string
+          owner_id: string | null
+          provider_message_id: string | null
+          recipient_email: string | null
+          recipient_id: string | null
+          recipient_phone: string | null
+          sent_at: string | null
+          site_id: string | null
+          status: string
+          subject: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          body: string
+          channel: string
+          created_at?: string
+          dedupe_key: string
+          expires_at?: string
+          id?: string
+          kind: string
+          last_error?: string | null
+          locked_until?: string | null
+          next_attempt_at?: string
+          owner_id?: string | null
+          provider_message_id?: string | null
+          recipient_email?: string | null
+          recipient_id?: string | null
+          recipient_phone?: string | null
+          sent_at?: string | null
+          site_id?: string | null
+          status?: string
+          subject?: string | null
+        }
+        Update: {
+          attempts?: number
+          body?: string
+          channel?: string
+          created_at?: string
+          dedupe_key?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          last_error?: string | null
+          locked_until?: string | null
+          next_attempt_at?: string
+          owner_id?: string | null
+          provider_message_id?: string | null
+          recipient_email?: string | null
+          recipient_id?: string | null
+          recipient_phone?: string | null
+          sent_at?: string | null
+          site_id?: string | null
+          status?: string
+          subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_outbox_site_belongs_to_owner"
+            columns: ["site_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
       n8n_chat_histories: {
         Row: {
           id: number
@@ -1249,6 +1352,8 @@ export type Database = {
           phone_number: string | null
           trial_used_at: string | null
           updated_at: string
+          whatsapp_opted_in_at: string | null
+          whatsapp_opted_out_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1260,6 +1365,8 @@ export type Database = {
           phone_number?: string | null
           trial_used_at?: string | null
           updated_at?: string
+          whatsapp_opted_in_at?: string | null
+          whatsapp_opted_out_at?: string | null
         }
         Update: {
           created_at?: string
@@ -1270,6 +1377,8 @@ export type Database = {
           phone_number?: string | null
           trial_used_at?: string | null
           updated_at?: string
+          whatsapp_opted_in_at?: string | null
+          whatsapp_opted_out_at?: string | null
         }
         Relationships: []
       }
@@ -2839,6 +2948,14 @@ export type Database = {
         Returns: string
       }
       approve_site: { Args: { p_site_id: string }; Returns: undefined }
+      automation_health_check: {
+        Args: {
+          p_alert_email?: string
+          p_email_configured?: boolean
+          p_quiet_minutes?: number
+        }
+        Returns: Json
+      }
       bot_query_site_data: {
         Args: {
           p_date_range_days?: number
@@ -2875,6 +2992,20 @@ export type Database = {
         }
         Returns: string
       }
+      claim_messages: {
+        Args: { p_channel: string; p_limit?: number; p_lock_seconds?: number }
+        Returns: {
+          attempts: number
+          body: string
+          channel: string
+          expires_at: string
+          id: string
+          kind: string
+          recipient_email: string
+          recipient_phone: string
+          subject: string
+        }[]
+      }
       complete_subscription_payment: {
         Args: {
           p_checkout_request_id: string
@@ -2910,6 +3041,25 @@ export type Database = {
           p_worker_ids: string[]
         }
         Returns: string
+      }
+      enqueue_message: {
+        Args: {
+          p_body: string
+          p_channel: string
+          p_dedupe_key: string
+          p_expires_at?: string
+          p_kind: string
+          p_owner_id?: string
+          p_recipient_email?: string
+          p_recipient_id?: string
+          p_recipient_phone?: string
+          p_site_id?: string
+          p_subject?: string
+        }
+        Returns: {
+          message_id: string
+          result: string
+        }[]
       }
       generate_payment_certificate: {
         Args: {
@@ -2948,6 +3098,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      invoke_automation_function: {
+        Args: { p_body?: Json; p_function: string }
+        Returns: number
       }
       is_assigned_foreman: {
         Args: { _site_id: string; _user_id: string }
@@ -3029,9 +3183,22 @@ export type Database = {
         Args: { p_milestone_id: string }
         Returns: undefined
       }
+      record_heartbeat: {
+        Args: { p_component: string; p_details?: Json; p_status?: string }
+        Returns: undefined
+      }
       replace_site_activities: {
         Args: { p_activities: Json; p_site_id: string }
         Returns: number
+      }
+      report_message_result: {
+        Args: {
+          p_error?: string
+          p_message_id: string
+          p_provider_message_id?: string
+          p_success: boolean
+        }
+        Returns: string
       }
       request_manual_subscription_payment: {
         Args: {
@@ -3084,6 +3251,7 @@ export type Database = {
         Returns: number
       }
       verify_defect: { Args: { p_defect_id: string }; Returns: undefined }
+      whatsapp_opted_in: { Args: { p_user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "super_admin" | "contractor" | "admin" | "foreman"

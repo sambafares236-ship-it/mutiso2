@@ -9,6 +9,11 @@
 
 ## Open
 
+- **Message outbox (handover Part 2) is built but not switched on anywhere**
+  - Area/files: `20261229110000_message_outbox.sql`, `supabase/functions/send-messages`, `supabase/functions/automation-health`
+  - Details: Applied to dev and tested there (rolled back, plus a real 3-sender concurrency run whose test rows were deleted). Not yet on prod, functions not deployed, and no secrets set, so cron calls do nothing. Email needs Resend and a domain the owner controls (`jengaops.vercel.app` won't do). There is no opt-in UI yet: `profiles.whatsapp_opted_in_at` must be set before any contractor/foreman WhatsApp can be queued. Sent and failed rows are kept indefinitely; add a retention job if the table grows.
+  - Status: Open: waiting for owner approval to push and deploy, and for Part 3 (local sender)
+
 - **SECURITY (prod): anyone with the public anon key can insert tool rows into any site through `tool_inventory_foreman`**
   - Area/files: view `public.tool_inventory_foreman`; fix in `20261229100100_lock_down_tool_inventory_foreman.sql`
   - Details: Found 2026-12-29 while capturing prod's schema drift. The view is owned by `postgres` (BYPASSRLS), is not `security_invoker`, and is a simple one-table view, so it is auto-updatable; Supabase's default grants gave `anon` and `authenticated` INSERT/UPDATE/DELETE on it. Verified on dev with prod's exact definition (rolled back): `anon` inserted a `tool_inventory` row into another contractor's site through the view while a direct insert was refused by RLS, and an assigned foreman deleted a `plant` row, which `tool_inventory`'s policies reserve for the owner. The app only reads the view.
