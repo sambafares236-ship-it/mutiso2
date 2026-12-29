@@ -441,7 +441,10 @@ begin
       approved_at = now(),
       subscription_start = current_date,
       subscription_end = (current_date + make_interval(months => v_months))::date,
-      whatsapp_bot_free_until = (current_date + interval '1 month')::date
+      -- A Field Ops site gets the assistant free for its first 14 days, the
+      -- same length as the free trial (TRIAL_DAYS in src/lib/pricing.ts).
+      -- Pro has it anyway.
+      whatsapp_bot_free_until = (current_date + interval '14 days')::date
   where id = p_site_id;
 end;
 $$;
@@ -450,7 +453,7 @@ $$;
 
 -- Pro (including the Pro trial) always has it. whatsapp_bot_enabled still
 -- covers Field Ops sites that paid for the old add-on, until their next
--- renewal, and whatsapp_bot_free_until keeps the free first month.
+-- renewal, and whatsapp_bot_free_until keeps the free first 14 days.
 create or replace function public.site_whatsapp_bot_active(_site_id uuid)
 returns boolean
 language sql

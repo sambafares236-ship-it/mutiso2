@@ -103,4 +103,9 @@ describe('subscription pricing stays in sync', () => {
     const { file, body } = latestFunctionBody('start_trial_site');
     expect(body, file).toContain(`interval '${TRIAL_DAYS} days'`);
   });
+
+  it('a newly approved site gets the assistant free for as long as the trial', () => {
+    const { file, body } = latestFunctionBody('approve_site');
+    expect(body, file).toMatch(new RegExp(`whatsapp_bot_free_until = \\(current_date \\+ interval '${TRIAL_DAYS} days'\\)`));
+  });
 });
