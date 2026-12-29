@@ -38,6 +38,9 @@ from public.subscription_payment sp
 join public.sites s    on s.id = sp.site_id
 left join public.profiles p on p.id = s.owner_id
 where sp.initiated_at >= timestamptz '2026-08-09 00:00:00+03'
+  -- End of the window: set to when the 2,500 / 5,000 fix went live. Until
+  -- then, now() includes everything. Later payments are priced correctly.
+  and sp.initiated_at < now()
   and sp.includes_bot = false
 order by sp.initiated_at;
 
