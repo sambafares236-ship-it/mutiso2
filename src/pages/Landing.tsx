@@ -38,7 +38,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: 'Safety & Compliance',
-    description: 'Incident register, toolbox talks, inspection checklists, and permit-to-work — built around OSHA 2007, WIBA 2007, and DOSHS.',
+    description: 'Incident register, toolbox talks, inspection checklists, and permit-to-work — dated, named safety records for every site.',
   },
   {
     icon: CheckCircle2,
@@ -65,7 +65,7 @@ const FEATURES = [
 const FAQS = [
   {
     q: 'Is JengaOps built for the Kenyan construction market specifically?',
-    a: 'Yes — pricing is in KES, and the safety/compliance workflows are built around OSHA 2007, WIBA 2007, DOSHS, NCA, and Energy Act 2019 references.',
+    a: 'Yes. Pricing is in KES with M-Pesa billing, subcontractors need a valid NCA registration and current insurance before they can get work orders or payments, and waste disposal is logged against the NEMA-licensed handler. JengaOps keeps your safety records (incidents, toolbox talks, inspections, permits), but it does not yet file DOSHS accident notifications or track WIBA claims for you.',
   },
   {
     q: 'Is there a free trial?',
@@ -277,8 +277,8 @@ export default function Landing() {
           </p>
           <p className="mt-4 text-muted-foreground leading-relaxed">
             Every workflow in JengaOps — from attendance to incident reporting to payroll — is designed around how
-            Kenyan sites actually operate: KES pricing, M-Pesa billing, and safety processes built around OSHA 2007,
-            WIBA 2007, DOSHS, NCA, and Energy Act 2019. Our goal is simple: give contractors real visibility into
+            Kenyan sites actually operate: KES pricing, M-Pesa billing, NCA checks on subcontractors, and the
+            everyday safety records a site is expected to keep. Our goal is simple: give contractors real visibility into
             every site they run, and give foremen a tool that works even when the signal doesn't.
           </p>
         </div>
@@ -355,11 +355,14 @@ export default function Landing() {
       {/* Trust / compliance */}
       <section className="bg-secondary/30 py-14">
         <div className="container px-4 max-w-3xl mx-auto text-center">
-          <h2 className="font-display text-2xl text-foreground">Built around Kenyan construction compliance</h2>
+          <h2 className="font-display text-2xl text-foreground">Built for Kenyan sites</h2>
           <p className="mt-3 text-muted-foreground">
-            Safety and compliance workflows reference OSHA 2007, WIBA 2007, DOSHS, NCA, and Energy Act 2019 —
-            because a construction management tool for this market should speak the language of the regulations it's
-            meant to help you meet.
+            Subcontractors without a valid NCA registration or current insurance can't be given work orders or paid.
+            Incidents, toolbox talks, inspections and permits are recorded with dates and names, so you have a paper
+            trail when a safety officer or insurer asks. Waste disposal is logged against the NEMA-licensed handler.
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Not built yet: DOSHS accident notification and WIBA claim tracking.
           </p>
         </div>
       </section>
