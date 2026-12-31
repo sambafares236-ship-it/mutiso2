@@ -3,7 +3,9 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Activity } from './useActivities';
 import type { ScheduleBaseline, ScheduleBaselineActivity } from './useScheduleBaseline';
 
-export type ScheduleClassification = 'ahead' | 'on_track' | 'behind' | 'unknown';
+// 'completed' carries no ahead/behind judgement: once an activity is done it
+// is just done. Ahead / on track / behind only describe work still open.
+export type ScheduleClassification = 'completed' | 'ahead' | 'on_track' | 'behind' | 'unknown';
 
 export interface ScheduleProgressItem {
   activityId: string | null;
@@ -22,6 +24,7 @@ export interface ScheduleProgressItem {
 export interface ScheduleProgressSummary {
   baseline: ScheduleBaseline | null;
   items: ScheduleProgressItem[];
+  completed: number;
   ahead: number;
   onTrack: number;
   behind: number;
@@ -44,6 +47,11 @@ function daysBetween(a: string, b: string): number {
 // a critical-path (CPM) calculation - just compares this single activity's
 // baseline dates to its own live progress. See useScheduleProgress's
 // module comment for why that's an acceptable v1 simplification.
+// Same "done" test the Gantt chart uses for its fill colour.
+export function isActivityDone(activity: Pick<Activity, 'actual_end' | 'status' | 'percent_complete'>): boolean {
+  return !!activity.actual_end || activity.status === 'completed' || (activity.percent_complete ?? 0) >= 100;
+}
+
 function classify(baselineItem: ScheduleBaselineActivity, live: Activity | undefined): ScheduleProgressItem {
   const base: Omit<ScheduleProgressItem, 'classification' | 'delayDays'> = {
     activityId: baselineItem.activity_id,
@@ -61,9 +69,8 @@ function classify(baselineItem: ScheduleBaselineActivity, live: Activity | undef
     return { ...base, classification: 'unknown', delayDays: null };
   }
 
-  if (live.actual_end) {
-    const delayDays = daysBetween(baselineItem.planned_end, live.actual_end);
-    return { ...base, classification: delayDays > 0 ? 'behind' : delayDays < 0 ? 'ahead' : 'on_track', delayDays };
+  if (isActivityDone(live)) {
+    return { ...base, classification: 'completed', delayDays: null };
   }
 
   const totalSpan = daysBetween(baselineItem.planned_start, baselineItem.planned_end);
@@ -89,7 +96,7 @@ export function useScheduleProgress(siteId: string | undefined) {
     queryKey: ['scheduleProgress', siteId],
     queryFn: async (): Promise<ScheduleProgressSummary> => {
       if (!siteId) {
-        return { baseline: null, items: [], ahead: 0, onTrack: 0, behind: 0, unknown: 0, mostDelayed: null };
+        return { baseline: null, items: [], completed: 0, ahead: 0, onTrack: 0, behind: 0, unknown: 0, mostDelayed: null };
       }
 
       const { data: baseline, error: baselineError } = await supabase
@@ -102,7 +109,7 @@ export function useScheduleProgress(siteId: string | undefined) {
       if (baselineError) throw baselineError;
 
       if (!baseline) {
-        return { baseline: null, items: [], ahead: 0, onTrack: 0, behind: 0, unknown: 0, mostDelayed: null };
+        return { baseline: null, items: [], completed: 0, ahead: 0, onTrack: 0, behind: 0, unknown: 0, mostDelayed: null };
       }
 
       const [{ data: baselineActivities, error: baError }, { data: liveActivities, error: liveError }] = await Promise.all([
@@ -148,6 +155,7 @@ export function useScheduleProgress(siteId: string | undefined) {
         return classify(ba, live);
       });
 
+      const completed = items.filter((i) => i.classification === 'completed').length;
       const ahead = items.filter((i) => i.classification === 'ahead').length;
       const onTrack = items.filter((i) => i.classification === 'on_track').length;
       const behind = items.filter((i) => i.classification === 'behind').length;
@@ -157,7 +165,7 @@ export function useScheduleProgress(siteId: string | undefined) {
         .filter((i) => i.classification === 'behind' && i.delayDays !== null)
         .sort((a, b) => (b.delayDays ?? 0) - (a.delayDays ?? 0))[0] ?? null;
 
-      return { baseline, items, ahead, onTrack, behind, unknown, mostDelayed };
+      return { baseline, items, completed, ahead, onTrack, behind, unknown, mostDelayed };
     },
     enabled: !!siteId,
   });

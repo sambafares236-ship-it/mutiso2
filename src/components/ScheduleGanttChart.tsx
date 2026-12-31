@@ -33,6 +33,7 @@ const WORK_FILL: Record<WorkState, string> = {
 };
 
 const SCHEDULE_RING: Record<ScheduleClassification, string> = {
+  completed: '',
   ahead: 'ring-1 ring-success',
   on_track: '',
   behind: 'ring-1 ring-destructive',
@@ -40,6 +41,7 @@ const SCHEDULE_RING: Record<ScheduleClassification, string> = {
 };
 
 const SCHEDULE_LABEL: Record<ScheduleClassification, string> = {
+  completed: 'Completed',
   ahead: 'Ahead of schedule',
   on_track: 'On time',
   behind: 'Late',
@@ -72,6 +74,7 @@ function scheduleState(
   item: ScheduleProgressItem | undefined,
   today: string,
 ): ScheduleClassification {
+  if (workState(activity) === 'done') return 'completed';
   if (item && item.classification !== 'unknown') return item.classification;
   const overdue = workState(activity) !== 'done' && (activity.planned_end as string) < today;
   return overdue ? 'behind' : 'unknown';

@@ -33,6 +33,7 @@ const activitySchema = z.object({
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
 const CLASSIFICATION_STYLE: Record<ScheduleClassification, { label: string; className: string; Icon: typeof TrendingUp }> = {
+  completed: { label: 'Completed', className: 'text-muted-foreground bg-secondary border-border', Icon: Minus },
   ahead: { label: 'Ahead', className: 'text-success bg-success/10 border-success/30', Icon: TrendingUp },
   on_track: { label: 'On track', className: 'text-muted-foreground bg-secondary border-border', Icon: Minus },
   behind: { label: 'Behind', className: 'text-destructive bg-destructive/10 border-destructive/30', Icon: TrendingDown },
@@ -232,7 +233,8 @@ export function ScheduleDetailView({ siteId, onClose }: ScheduleDetailViewProps)
                 const style = CLASSIFICATION_STYLE[item?.classification ?? 'unknown'];
                 return (
                   <div key={activity.id} className="space-y-1" style={{ marginLeft: `${activity.depth * 16}px` }}>
-                    {item && (
+                    {/* A finished activity already shows its Completed badge; no ahead/behind chip for it. */}
+                    {item && item.classification !== 'completed' && (
                       <div className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border ${style.className}`}>
                         <style.Icon className="w-3 h-3" />
                         {style.label}

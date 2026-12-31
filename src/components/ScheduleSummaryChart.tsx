@@ -1,4 +1,5 @@
 interface ScheduleSummaryChartProps {
+  completed?: number;
   ahead: number;
   onTrack: number;
   behind: number;
@@ -42,9 +43,10 @@ function ProgressRing({ percent, size = 64, stroke = 7 }: { percent: number; siz
   );
 }
 
-export function ScheduleSummaryChart({ ahead, onTrack, behind, unknown = 0, overallPercent }: ScheduleSummaryChartProps) {
-  const total = ahead + onTrack + behind + unknown;
+export function ScheduleSummaryChart({ completed = 0, ahead, onTrack, behind, unknown = 0, overallPercent }: ScheduleSummaryChartProps) {
+  const total = completed + ahead + onTrack + behind + unknown;
   const segments = [
+    { key: 'completed', count: completed, className: 'bg-success/40', label: 'Completed' },
     { key: 'ahead', count: ahead, className: 'bg-success', label: 'Ahead' },
     { key: 'on_track', count: onTrack, className: 'bg-muted-foreground/40', label: 'On track' },
     { key: 'behind', count: behind, className: 'bg-destructive', label: 'Behind' },
@@ -58,7 +60,7 @@ export function ScheduleSummaryChart({ ahead, onTrack, behind, unknown = 0, over
         <div
           className="h-2.5 rounded-full bg-secondary overflow-hidden flex gap-0.5"
           role="img"
-          aria-label={`${ahead} ahead, ${onTrack} on track, ${behind} behind${unknown ? `, ${unknown} not tracked` : ''}`}
+          aria-label={`${completed} completed, ${ahead} ahead, ${onTrack} on track, ${behind} behind${unknown ? `, ${unknown} not tracked` : ''}`}
         >
           {total === 0 ? (
             <div className="w-full bg-muted-foreground/20" />

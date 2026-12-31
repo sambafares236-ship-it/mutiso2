@@ -114,6 +114,7 @@ function ScheduleSection({ siteId, onViewDetail }: { siteId: string; onViewDetai
     <div className="space-y-3">
       {progress?.baseline ? (
         <ScheduleSummaryChart
+          completed={progress.completed}
           ahead={progress.ahead}
           onTrack={progress.onTrack}
           behind={progress.behind}
